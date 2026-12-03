@@ -1,0 +1,1625 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>酸碱滴定模拟实验室 · 精确电离平衡求解</title>
+<style>
+/* ============ 设计令牌 ============ */
+:root{
+  color-scheme: light;
+  --bg:#eaf0f8; --bg2:#f4f7fc;
+  --panel:#ffffff; --panel-2:#f6f9ff;
+  --ink:#10233f; --ink-soft:#3d506b; --muted:#6c7d96;
+  --line:#dce5f2; --line-strong:#c2d0e6;
+  --accent:#1d6fd6; --accent-strong:#1557ad; --accent-soft:#e4efff;
+  --teal:#0d9488; --red:#e11d48; --amber:#d97706; --green:#15803d;
+  --curve:#4f46e5; --trace:#0e7490; --eq:#d97706; --marker:#e11d48;
+  --grid:#e7edf7; --axis:#9db0cc; --chart-text:#51637e;
+  --glass-stroke:#9db2cf; --metal:#8fa3c0;
+  --shadow:0 8px 28px rgba(16,35,63,.08);
+  --radius:16px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#0a1120; --bg2:#0e1830;
+    --panel:#121d33; --panel-2:#16243f;
+    --ink:#e7eefc; --ink-soft:#b9c7de; --muted:#8498b8;
+    --line:#243452; --line-strong:#35496f;
+    --accent:#5b9dff; --accent-strong:#8ab6ff; --accent-soft:#17294a;
+    --teal:#2dd4bf; --red:#fb7185; --amber:#fbbf24; --green:#4ade80;
+    --curve:#9a97ff; --trace:#22d3ee; --eq:#fbbf24; --marker:#fb7185;
+    --grid:#1d2c49; --axis:#46597e; --chart-text:#a9bbd8;
+    --glass-stroke:#5b7199; --metal:#64789e;
+    --shadow:0 8px 28px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0a1120; --bg2:#0e1830;
+  --panel:#121d33; --panel-2:#16243f;
+  --ink:#e7eefc; --ink-soft:#b9c7de; --muted:#8498b8;
+  --line:#243452; --line-strong:#35496f;
+  --accent:#5b9dff; --accent-strong:#8ab6ff; --accent-soft:#17294a;
+  --teal:#2dd4bf; --red:#fb7185; --amber:#fbbf24; --green:#4ade80;
+  --curve:#9a97ff; --trace:#22d3ee; --eq:#fbbf24; --marker:#fb7185;
+  --grid:#1d2c49; --axis:#46597e; --chart-text:#a9bbd8;
+  --glass-stroke:#5b7199; --metal:#64789e;
+  --shadow:0 8px 28px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1200px 500px at 85% -10%, var(--accent-soft) 0%, transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font:14.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0}
+.app{max-width:1580px;margin:0 auto;
+  padding:16px max(16px,env(safe-area-inset-right)) 44px max(16px,env(safe-area-inset-left));}
+
+/* ============ 顶栏 ============ */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),#7c3aed);box-shadow:var(--shadow)}
+.brand h1{font-size:21px;letter-spacing:.5px;white-space:nowrap}
+.brand p{margin:1px 0 0;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;gap:8px}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line-strong);background:var(--panel);
+  display:grid;place-items:center;transition:transform .12s,border-color .12s}
+.icon-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.icon-btn svg{width:19px;height:19px;stroke:var(--ink-soft);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ============ 布局 ============ */
+.layout{display:grid;grid-template-columns:minmax(340px,402px) minmax(0,1fr) minmax(300px,352px);gap:14px;align-items:start}
+@media (max-width:1300px){.layout{grid-template-columns:minmax(320px,380px) minmax(0,1fr)} .indicator-panel{grid-column:1/-1}}
+@media (max-width:880px){.layout{grid-template-columns:1fr} .indicator-panel{grid-column:auto}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);min-width:0}
+.panel h2{font-size:15.5px;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.panel h2::before{content:"";width:4px;height:16px;border-radius:2px;background:linear-gradient(var(--accent),var(--teal))}
+.panel h3{font-size:13.5px;margin:16px 0 8px;color:var(--ink-soft)}
+.mt{margin-top:18px}
+
+/* ============ 表单 ============ */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field.wide{grid-column:1/-1}
+.field>span{font-size:12.5px;color:var(--muted);font-weight:600}
+select{width:100%;padding:9px 10px;border:1px solid var(--line-strong);border-radius:10px;
+  background:var(--panel-2);color:var(--ink);font-size:13.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+optgroup{font-style:normal}
+optgroup option{padding:4px}
+.sub-note{font-size:11.5px;color:var(--muted);margin:-2px 0 0}
+
+.scenarios{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.scenario-btn{padding:6px 11px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel-2);
+  color:var(--ink-soft);font-size:12.5px;transition:all .15s}
+.scenario-btn:hover{border-color:var(--accent);color:var(--accent)}
+.scenario-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(29,111,214,.3)}
+
+/* ============ 装置 ============ */
+.apparatus-wrap{margin:6px auto 0;max-width:330px;position:relative}
+#apparatus{width:100%;height:auto;display:block;overflow:visible}
+.apparatus-caps{display:flex;flex-direction:column;gap:3px;text-align:center;margin:2px 0 4px}
+.apparatus-caps span{font-size:12px;color:var(--ink-soft);background:var(--panel-2);border:1px solid var(--line);
+  border-radius:8px;padding:3px 8px;display:inline-block}
+.apparatus-caps{align-items:center}
+.glass{fill:rgba(120,160,210,.10);stroke:var(--glass-stroke);stroke-width:2}
+.glass-line{fill:none;stroke:var(--glass-stroke);stroke-width:2;stroke-linecap:round}
+.metal{fill:var(--metal);stroke:var(--line-strong);stroke-width:1}
+.scale-tick{stroke:var(--axis);stroke-width:1}
+.scale-tick.major{stroke:var(--chart-text);stroke-width:1.4}
+.scale-label{fill:var(--chart-text);font-size:10px;font-family:inherit}
+.svg-label{fill:var(--muted);font-size:11px;font-family:inherit}
+.droplet{fill:#38bdf8;stroke:#0369a1;stroke-width:.6;pointer-events:none;
+  animation:dropFall .52s cubic-bezier(.45,.05,.8,.5) forwards}
+@keyframes dropFall{
+  0%{transform:translateY(0) scale(.7);opacity:0}
+  12%{opacity:1;transform:translateY(2px) scale(1)}
+  78%{opacity:1}
+  100%{transform:translateY(74px) scale(1.05);opacity:0}
+}
+#stirBar{transform-box:fill-box;transform-origin:center;animation:stirSpin 1.1s linear infinite;animation-play-state:paused}
+.stirring #stirBar{animation-play-state:running}
+@keyframes stirSpin{to{transform:rotate(360deg)}}
+#burHit{touch-action:none}
+#burHit:active{cursor:grabbing}
+
+/* ============ 操作按钮/滑杆 ============ */
+.control-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{flex:1 1 auto;min-width:120px;padding:10px 12px;border-radius:11px;border:1px solid var(--line-strong);
+  background:var(--panel-2);color:var(--ink);font-size:13.5px;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),#2f6fe0);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(29,111,214,.28)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.auto.active{background:linear-gradient(135deg,var(--amber),#ea8a06);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(217,119,6,.3)}
+.btn.ghost{background:transparent}
+.btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.volume-slider{width:100%;margin:14px 0 2px;accent-color:var(--accent);height:26px;cursor:pointer}
+.slider-labels{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.slider-labels b{color:var(--ink-soft);font-weight:600}
+.hint{margin:12px 0 0;font-size:12.5px;line-height:1.65;color:var(--ink-soft);
+  background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:8px 11px}
+.warn-box{margin-top:10px;font-size:12.5px;line-height:1.6;color:var(--amber);
+  background:color-mix(in srgb,var(--amber) 12%,transparent);border:1px solid color-mix(in srgb,var(--amber) 40%,transparent);
+  border-radius:10px;padding:8px 11px}
+
+/* ============ 统计卡 ============ */
+.stat-row{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.2fr;gap:9px}
+@media (max-width:560px){.stat-row{grid-template-columns:1fr 1fr}}
+.stat{background:var(--panel-2);border:1px solid var(--line);border-radius:13px;padding:9px 10px;text-align:center;min-width:0}
+.stat-label{display:block;font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+.stat strong{display:inline-block;font-size:21px;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.2}
+.stat.big{background:linear-gradient(135deg,var(--accent-soft),var(--panel-2));border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.stat.big strong{font-size:34px;color:var(--accent)}
+.stat .unit{font-size:11.5px;color:var(--muted);margin-left:2px}
+.ph-state{display:block;font-size:11.5px;font-weight:700;margin-top:1px}
+.ph-state.acid{color:var(--red)} .ph-state.neutral{color:var(--green)} .ph-state.base{color:var(--accent)}
+.dpH-up{color:var(--red)!important} .dpH-down{color:var(--accent)!important}
+
+/* ============ 图表卡 ============ */
+.chart-card{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:12px 12px 8px;background:var(--panel)}
+.chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.chart-head h2{font-size:14.5px;margin:0;display:flex;align-items:center;gap:8px}
+.chart-head h2::before{display:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid;border-radius:2px;vertical-align:middle;margin-right:5px}
+.legend .lg-theory{border-color:var(--curve)} .legend .lg-trace{border-color:var(--trace);border-top-width:4px}
+.legend .lg-eq{border-color:var(--eq);border-top-style:dashed}
+canvas{width:100%;display:block;touch-action:pan-y}
+#mainChart{height:400px}
+#zoomChart{height:250px}
+@media (max-width:560px){#mainChart{height:320px}#zoomChart{height:220px}}
+.stage-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.stage-tab{font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line-strong);
+  background:var(--panel-2);color:var(--ink-soft);transition:all .12s;white-space:nowrap}
+.stage-tab:hover{border-color:var(--eq)}
+.stage-tab.active{background:var(--eq);border-color:var(--eq);color:#1a1205;font-weight:700}
+.stage-tab.off{opacity:.45;cursor:not-allowed}
+.zoom-note{font-size:12.5px;color:var(--ink-soft);line-height:1.6;padding:6px 4px 4px;min-height:20px}
+.zoom-note b{color:var(--eq)}
+
+/* ============ 指示剂面板 ============ */
+.ind-chips{display:flex;flex-wrap:wrap;gap:7px}
+.ind-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;
+  border:1px solid var(--line-strong);background:var(--panel-2);font-size:13px;transition:all .13s}
+.ind-chip:hover{border-color:var(--accent)}
+.ind-chip.active{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);font-weight:700}
+.ind-dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.18);flex:0 0 auto}
+.verdict-card{margin-top:12px;border:1px solid var(--line);border-radius:13px;padding:12px;background:var(--panel-2)}
+.verdict-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.verdict-badge{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.vb-ideal{background:rgba(21,128,61,.14);color:var(--green);border:1px solid rgba(21,128,61,.4)}
+.vb-good{background:rgba(21,128,61,.10);color:var(--green);border:1px solid rgba(21,128,61,.3)}
+.vb-marginal{background:rgba(217,119,6,.13);color:var(--amber);border:1px solid rgba(217,119,6,.4)}
+.vb-bad{background:rgba(225,29,72,.11);color:var(--red);border:1px solid rgba(225,29,72,.35)}
+.vb-na{background:var(--bg);color:var(--muted);border:1px solid var(--line-strong)}
+.verdict-title{font-size:14px;font-weight:800}
+.verdict-sub{font-size:12px;color:var(--muted)}
+.stage-verdict{border-top:1px dashed var(--line-strong);padding:9px 0 7px}
+.stage-verdict:first-of-type{border-top:none}
+.stage-verdict .sv-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+.stage-verdict .sv-name{font-weight:700;font-size:13px}
+.stage-verdict p{margin:3px 0 0;font-size:12.5px;color:var(--ink-soft);line-height:1.6}
+.vol-map{font-variant-numeric:tabular-nums}
+.ind-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table.ind-table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.ind-table th,.ind-table td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+.ind-table th{background:var(--panel-2);color:var(--muted);font-weight:700;font-size:11px;line-height:1.35}
+.ind-table td:first-child,.ind-table th:first-child{text-align:left;width:76px;padding-left:9px}
+.ind-table th:nth-child(2),.ind-table td:nth-child(2){width:92px}
+.ind-table td:nth-child(2){white-space:normal;font-size:10.5px;line-height:1.35;overflow-wrap:anywhere}
+.ind-table tr:last-child td{border-bottom:none}
+.ind-table tr.selected td{background:var(--accent-soft)}
+.v-chip{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.v-chip.ideal{background:rgba(21,128,61,.16);color:var(--green)}
+.v-chip.good{background:rgba(21,128,61,.10);color:var(--green)}
+.v-chip.marginal{background:rgba(217,119,6,.14);color:var(--amber)}
+.v-chip.bad{background:rgba(225,29,72,.12);color:var(--red)}
+.v-chip.na{background:var(--bg);color:var(--muted)}
+.range-text{font-size:11px;color:var(--muted)}
+.recommend{margin-top:12px;font-size:12.5px;line-height:1.7}
+.recommend .rec-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}
+.rec-chip{padding:3px 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel-2);font-size:12px}
+.rec-chip:hover{border-color:var(--green);color:var(--green)}
+.live-indicator{margin-top:12px;display:flex;align-items:center;gap:11px;border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:var(--panel-2)}
+.live-swatch{width:38px;height:38px;border-radius:50%;border:2px solid var(--line-strong);flex:0 0 auto;
+  background:repeating-conic-gradient(#eef2f7 0 25%, #dde5f0 0 50%) 0 0/12px 12px;position:relative;overflow:hidden}
+.live-swatch i{position:absolute;inset:0;border-radius:50%;display:block;transition:background .25s}
+.live-text{font-size:12.5px;line-height:1.5}
+.live-text b{font-size:13.5px}
+
+.footer{margin-top:20px;text-align:center;color:var(--muted);font-size:12px;line-height:1.8}
+.footer code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+
+/* ============ 帮助弹窗 ============ */
+.modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(7,14,28,.58);display:grid;place-items:center;padding:18px;backdrop-filter:blur(2px)}
+.modal-card{width:min(760px,100%);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);
+  border-radius:18px;padding:22px 24px;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.modal-card h2{font-size:18px;margin-bottom:10px}
+.modal-card h3{font-size:14px;margin:16px 0 6px;color:var(--accent)}
+.modal-card p,.modal-card li{font-size:13.5px;line-height:1.8;color:var(--ink-soft)}
+.modal-card ol,.modal-card ul{padding-left:22px;margin:6px 0}
+.modal-close{float:right;width:36px;height:36px;border-radius:10px;border:1px solid var(--line-strong);background:var(--panel-2);display:grid;place-items:center}
+.modal-close svg{width:16px;height:16px;stroke:var(--ink);stroke-width:2.4;fill:none;stroke-linecap:round}
+.data-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.data-table th,.data-table td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+.data-table th{color:var(--muted);font-size:11.5px}
+.modal-foot{display:flex;justify-content:flex-end;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3h6"/><path d="M10 3v6.5L4.6 18a2 2 0 0 0 1.7 3h11.4a2 2 0 0 0 1.7-3L14 9.5V3"/>
+          <path d="M7.5 14h9"/><circle cx="10.5" cy="17" r=".6" fill="#fff"/><circle cx="13.5" cy="16.2" r=".6" fill="#fff"/>
+        </svg>
+      </div>
+      <div>
+        <h1>酸碱滴定模拟实验室</h1>
+        <p>弱酸 · 弱碱 · 多元酸精确电离平衡求解 ｜ 多突跃曲线 ｜ 指示剂适配判定</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" title="切换深浅色" aria-label="切换主题">
+        <svg id="themeIcon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn" id="helpBtn" title="使用说明与数据" aria-label="使用说明">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.1 1-1.1 1.9"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ============ 左：设置 + 装置 ============ -->
+    <section class="panel" id="setupPanel">
+      <h2>实验设置</h2>
+      <div class="form-grid">
+        <label class="field wide">
+          <span>① 锥形瓶中的待测液</span>
+          <select id="flaskSub" aria-label="锥形瓶物质"></select>
+        </label>
+        <label class="field">
+          <span>浓度 c / mol·L⁻¹</span>
+          <select id="flaskConc" aria-label="待测液浓度"></select>
+        </label>
+        <label class="field">
+          <span>初始体积 V₀ / mL</span>
+          <select id="flaskVol" aria-label="初始体积"></select>
+        </label>
+        <label class="field wide">
+          <span>② 滴定管中的滴定剂（50 mL）</span>
+          <select id="buretteSub" aria-label="滴定管物质"></select>
+        </label>
+        <label class="field wide">
+          <span>滴定剂浓度 c / mol·L⁻¹</span>
+          <select id="buretteConc" aria-label="滴定剂浓度"></select>
+        </label>
+      </div>
+      <div class="sub-note" id="subNote"></div>
+
+      <div class="scenarios" id="scenarios" aria-label="经典情景"></div>
+
+      <h2 class="mt">滴定操作</h2>
+      <div class="apparatus-wrap" id="apparatusWrap">
+        <svg id="apparatus" viewBox="0 0 240 500" role="img" aria-label="滴定管与锥形瓶装置，可按住滴定管拖动滴加">
+          <defs>
+            <linearGradient id="liqGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7dd3fc" stop-opacity=".85"/>
+              <stop offset="1" stop-color="#0284c7" stop-opacity=".9"/>
+            </linearGradient>
+            <clipPath id="flaskClip">
+              <path d="M89 420 L56 470 Q51 483 64 483 L128 483 Q141 483 136 470 L103 420 Z"/>
+            </clipPath>
+          </defs>
+
+          <!-- 滴定管 -->
+          <ellipse cx="96" cy="18" rx="16" ry="4" class="glass"/>
+          <rect x="86" y="18" width="20" height="302" rx="3" class="glass"/>
+          <g id="scaleTicks"></g>
+          <text x="150" y="40" class="svg-label" text-anchor="middle">mL</text>
+          <!-- 活塞 -->
+          <rect x="62" y="313" width="68" height="10" rx="5" class="metal"/>
+          <circle cx="96" cy="318" r="7" class="metal"/>
+          <path d="M88 320 L93 360 L99 360 L104 320 Z" class="glass"/>
+          <!-- 管内液面 -->
+          <rect id="burLiquid" x="88" y="20" width="16" height="26" fill="url(#liqGrad)"/>
+          <ellipse id="burMeniscus" cx="96" cy="46" rx="8" ry="2.6" fill="#bae6fd" opacity=".95"/>
+
+          <!-- 锥形瓶 -->
+          <ellipse cx="96" cy="392" rx="15" ry="4" class="glass"/>
+          <rect x="87" y="392" width="18" height="28" class="glass"/>
+          <path d="M87 418 L52 470 Q46 486 62 486 L130 486 Q146 486 140 470 L105 418 Z" class="glass"/>
+          <g clip-path="url(#flaskClip)">
+            <rect id="flaskLiquidRect" x="40" y="452" width="112" height="34" fill="#7dd3fc" opacity=".55"/>
+            <ellipse id="flaskSurface" cx="96" cy="452" rx="30" ry="4" fill="#bae6fd" opacity=".8"/>
+          </g>
+          <!-- 搅拌子与磁力搅拌器 -->
+          <rect id="stirBar" x="82" y="477" width="28" height="5" rx="2.5" fill="#334155"/>
+          <rect x="42" y="489" width="108" height="12" rx="5" class="metal"/>
+          <rect x="50" y="492" width="30" height="3" rx="1.5" fill="#1d6fd6" opacity=".55"/>
+
+          <!-- 液滴层 -->
+          <g id="dropLayer"></g>
+          <!-- 拖拽热区 -->
+          <rect id="burHit" x="54" y="8" width="92" height="386" rx="14" fill="transparent"/>
+        </svg>
+        <div class="apparatus-caps">
+          <span id="capFlask">锥形瓶：—</span>
+          <span id="capBur">滴定管：—</span>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <button class="btn primary" id="dropBtn">
+          <svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>
+          滴加一滴
+        </button>
+        <button class="btn auto" id="autoBtn">
+          <svg id="autoIcon" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+          <span id="autoLabel">自动滴定</span>
+        </button>
+        <button class="btn ghost" id="resetBtn">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          重置
+        </button>
+      </div>
+      <input class="volume-slider" id="volumeSlider" type="range" min="0" max="1000" step="1" value="0"
+             aria-label="滴定体积，单位为滴（每滴0.05毫升）">
+      <div class="slider-labels">
+        <span>0</span>
+        <b id="sliderVal">0.00 mL ｜ 0 滴</b>
+        <span>50 mL（1000 滴）</span>
+      </div>
+      <p class="hint">🖱️ 按住<b>滴定管管壁</b>上下拖动即可连续滴加（向下拖＝滴加）；也可用滑杆或「滴加一滴」精确到 0.05 mL。<br>
+      接近计量点时请放慢——观察<b>一滴</b>造成的 pH 突跃，下图可逐滴放大。</p>
+      <div class="warn-box" id="rangeWarn" hidden></div>
+    </section>
+
+    <!-- ============ 中：数据 + 曲线 ============ -->
+    <section class="panel" id="dataPanel">
+      <div class="stat-row">
+        <div class="stat big"><span class="stat-label">当前 pH（精确求解）</span><strong id="pHNow">–</strong><span class="ph-state" id="pHState"></span></div>
+        <div class="stat"><span class="stat-label">已加体积</span><strong id="vNow">0.00</strong><span class="unit">mL</span></div>
+        <div class="stat"><span class="stat-label">已滴滴数</span><strong id="dropsNow">0</strong><span class="unit">滴</span></div>
+        <div class="stat"><span class="stat-label">上一滴 ΔpH</span><strong id="dpHNow">–</strong><span class="unit" id="dpHUnit"></span></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <h2>pH — 滴定体积曲线（整条理论曲线由电离平衡实时求解）</h2>
+          <div class="legend">
+            <span><i class="lg-theory"></i>精确平衡曲线</span>
+            <span><i class="lg-trace"></i>实验轨迹（逐滴）</span>
+            <span><i class="lg-eq"></i>化学计量点</span>
+          </div>
+        </div>
+        <canvas id="mainChart" aria-label="pH滴定曲线"></canvas>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <h2>计量点突跃放大 · 逐滴视图</h2>
+          <div class="stage-tabs" id="stageTabs"></div>
+        </div>
+        <canvas id="zoomChart" aria-label="计量点突跃放大图"></canvas>
+        <div class="zoom-note" id="zoomNote"></div>
+      </div>
+    </section>
+
+    <!-- ============ 右：指示剂评估 ============ -->
+    <aside class="panel indicator-panel" id="indicatorPanel">
+      <h2>指示剂选择评估</h2>
+      <div class="ind-chips" id="indChips"></div>
+      <div class="verdict-card" id="indVerdict"></div>
+      <h3>全部指示剂 × 各计量点</h3>
+      <div class="ind-table-wrap">
+        <table class="ind-table" id="indTable">
+          <thead><tr id="indTableHead"></tr></thead>
+          <tbody id="indTableBody"></tbody>
+        </table>
+      </div>
+      <div class="recommend" id="recommend"></div>
+      <div class="live-indicator">
+        <div class="live-swatch"><i id="liveSwatch"></i></div>
+        <div class="live-text" id="liveText"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    计算模型：25 °C、K<sub>w</sub> = 1.0×10<sup>−14</sup>；对任意酸碱混合体系，按各级电离平衡的物种分布与<b>电荷守恒</b>建立方程，
+    以二分法求 pH 数值解（弱酸碱、多元酸均不使用近似公式）。<br>
+    常数采用常用教材数据；未计活度系数、沉淀/络合与 CO₂ 逸出。每滴体积按中学常用 <code>0.05 mL</code>（20 滴/mL）计。
+  </footer>
+</div>
+
+<!-- ============ 帮助弹窗 ============ -->
+<div class="modal-backdrop" id="helpModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="使用说明">
+    <button class="modal-close" id="helpClose" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h2>使用说明与化学模型</h2>
+    <h3>课堂操作建议</h3>
+    <ol>
+      <li>在左侧选择<b>锥形瓶待测液</b>（酸或碱，含 17 种常用物质）与<b>滴定管滴定剂</b>，分别设定浓度和初始体积；也可直接点「经典情景」一键加载。</li>
+      <li>在右侧选择一种指示剂，曲线上的色带即其变色 pH 范围；系统会把变色区间换算成对应的滴定体积，与计量点、±一滴窗口比较，给出适配判定。</li>
+      <li>按住滴定管拖动，或点「滴加一滴」逐滴加入；观察主曲线长出实验轨迹，并在下方放大图中看计量点附近<b>一滴跳变</b>。</li>
+      <li>磷酸、碳酸/碳酸钠、柠檬酸等多元体系会出现多个计量点与突跃，可用放大图上方的标签切换；点击主曲线上的计量点虚线也可切换。</li>
+      <li>试试故意选不合适的指示剂（如醋酸滴定选甲基橙），对比变色体积与计量点的偏差。</li>
+    </ol>
+    <h3>精确求解原理</h3>
+    <p>设某多元酸 H<sub>n</sub>A 的逐级电离常数为 K<sub>a1</sub>…K<sub>an</sub>，令 h=[H⁺]，则各物种相对权重
+    w<sub>0</sub>=1，w<sub>i</sub>=w<sub>i−1</sub>·K<sub>ai</sub>/h，由此得到平均失质子数 z(h)。对混合液写<b>电荷守恒</b>：</p>
+    <p style="text-align:center;font-variant-numeric:tabular-nums">
+      F(h) = h + Σ C<sub>B</sub>·α(BH⁺) + Σ C·q<sub>固定阳离子</sub> − K<sub>w</sub>/h − Σ C<sub>酸</sub>·z(h) = 0
+    </p>
+    <p>F 在 pH∈[−1,15] 上严格单调，用 48 次二分得到 pH（精度远超 0.001）。所有曲线点、计量点、逐滴 pH 均由同一求解器计算，因此弱酸、弱碱、多元酸与任意浓度稀释都自动满足电离平衡，而非套用 √(cK<sub>a</sub>) 等近似式。</p>
+    <h3>物质数据（25 °C）</h3>
+    <div style="overflow-x:auto"><table class="data-table" id="dataTable"></table></div>
+    <div class="modal-foot"><button class="btn primary" id="helpOk" style="flex:0 0 auto;padding:9px 22px">开始实验</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================================================================
+   数据：17 种物质 + 7 种指示剂 + 经典情景
+   ================================================================ */
+const KW = 1.0e-14;                 // 25 °C 水的离子积
+const DROP_ML = 0.05;               // 每滴体积（20 滴/mL）
+const CAP_ML = 50;                  // 滴定管容量
+const MAX_DROPS = Math.round(CAP_ML / DROP_ML); // 1000
+const BISECT_ITERS = 48;
+
+const CONC_OPTS = [0.02, 0.05, 0.10, 0.20, 0.50, 1.00];
+const VOL_OPTS = [10, 20, 25];
+
+/* cat: 'acid' 酸体系（kas 为各级酸电离常数）
+   q0: 完全质子化形态的电荷（普通酸=0；NH4+ 体系=+1）
+   fixedPos: 每摩尔化学式带来的固定正电荷（Na+、Ba2+ 等）
+   eq: 每摩尔在滴定反应中对应的当量数（可滴定质子数 / 可接受质子数） */
+const SUBSTANCES = [
+  { id:'hcl',     name:'盐酸',       formula:'HCl',        cat:'acid', eq:1, kas:[1.0e6], note:'强酸，按完全电离处理' },
+  { id:'hno3',    name:'硝酸',       formula:'HNO₃',       cat:'acid', eq:1, kas:[1.0e6], note:'强酸' },
+  { id:'h2so4',   name:'硫酸',       formula:'H₂SO₄',      cat:'acid', eq:2, kas:[1.0e6, 1.2e-2], pka:[null,1.92], note:'一级完全电离，Ka₂=1.2×10⁻²' },
+  { id:'hcooh',   name:'甲酸',       formula:'HCOOH',      cat:'acid', eq:1, kas:[1.8e-4], pka:[3.74], note:'弱酸 Ka=1.8×10⁻⁴' },
+  { id:'hf',      name:'氢氟酸',     formula:'HF',         cat:'acid', eq:1, kas:[6.6e-4], pka:[3.18], note:'弱酸 Ka=6.6×10⁻⁴' },
+  { id:'hac',     name:'醋酸',       formula:'CH₃COOH',   cat:'acid', eq:1, kas:[1.8e-5], pka:[4.74], note:'弱酸 Ka=1.8×10⁻⁵（最常用）' },
+  { id:'h2c2o4',  name:'草酸',       formula:'H₂C₂O₄',     cat:'acid', eq:2, kas:[5.9e-2, 6.4e-5], pka:[1.23,4.19], note:'二元弱酸' },
+  { id:'h2so3',   name:'亚硫酸',     formula:'H₂SO₃',      cat:'acid', eq:2, kas:[1.3e-2, 6.3e-8], pka:[1.89,7.20], note:'二元弱酸' },
+  { id:'h2co3',   name:'碳酸',       formula:'H₂CO₃*',     cat:'acid', eq:2, kas:[4.3e-7, 5.6e-11], pka:[6.37,10.25], note:'表观常数（含溶解 CO₂）' },
+  { id:'h3cit',   name:'柠檬酸',     formula:'H₃Cit',      cat:'acid', eq:3, kas:[7.4e-4, 1.7e-5, 4.0e-7], pka:[3.13,4.77,6.40], note:'三元弱酸' },
+  { id:'h3po4',   name:'磷酸',       formula:'H₃PO₄',      cat:'acid', eq:3, kas:[7.5e-3, 6.2e-8, 4.8e-13], pka:[2.12,7.21,12.32], note:'三元酸，两个明显突跃' },
+  { id:'h3bo3',   name:'硼酸',       formula:'H₃BO₃',      cat:'acid', eq:1, kas:[5.8e-10], pka:[9.24], note:'极弱一元 Lewis 酸，难以直接准确滴定' },
+  { id:'naoh',    name:'氢氧化钠',   formula:'NaOH',       cat:'base', eq:1, strong:true, fixedPos:1, note:'强碱' },
+  { id:'koh',     name:'氢氧化钾',   formula:'KOH',        cat:'base', eq:1, strong:true, fixedPos:1, note:'强碱' },
+  { id:'baoh2',   name:'氢氧化钡',   formula:'Ba(OH)₂',    cat:'base', eq:2, strong:true, fixedPos:2, note:'二元强碱' },
+  { id:'nh3',     name:'氨水',       formula:'NH₃·H₂O',    cat:'base', eq:1, kb:1.8e-5, kas:[KW/1.8e-5], q0:1, note:'弱碱 Kb=1.8×10⁻⁵（共轭酸 NH₄⁺）' },
+  { id:'na2co3',  name:'碳酸钠',     formula:'Na₂CO₃',     cat:'base', eq:2, kas:[4.3e-7, 5.6e-11], fixedPos:2, note:'二元弱碱 CO₃²⁻，与强酸有两个突跃' }
+];
+const SUB_MAP = Object.fromEntries(SUBSTANCES.map(s => [s.id, s]));
+
+/* 指示剂：ranges 为变色 pH 区间（百里酚蓝有两段）；颜色为 [r,g,b]，lowAlpha 控制低色端透明度 */
+const INDICATORS = [
+  { id:'mo',     name:'甲基橙',   ranges:[{lo:3.1,hi:4.4, low:[225,49,42],  high:[245,197,24]}],  note:'红 → 黄' },
+  { id:'bg',     name:'溴甲酚绿', ranges:[{lo:3.8,hi:5.4, low:[240,210,30], high:[31,111,214]}],  note:'黄 → 蓝' },
+  { id:'mr',     name:'甲基红',   ranges:[{lo:4.4,hi:6.2, low:[226,59,46],  high:[242,210,48]}],  note:'红 → 黄' },
+  { id:'litmus', name:'石蕊',     ranges:[{lo:5.0,hi:8.0, low:[201,42,42],  high:[43,108,176]}],  note:'红 → 蓝（中间紫）', mid:[142,68,173] },
+  { id:'btb',    name:'溴百里酚蓝', ranges:[{lo:6.0,hi:7.6, low:[242,210,48], high:[31,158,87]}],  note:'黄 → 蓝' },
+  { id:'nr',     name:'中性红',   ranges:[{lo:6.8,hi:8.0, low:[232,200,30], high:[216,38,44]}],   note:'黄 → 红' },
+  { id:'pp',     name:'酚酞',     ranges:[{lo:8.2,hi:10.0, low:[255,255,255], lowAlpha:0, high:[224,49,138], highAlpha:.92}], note:'无色 → 粉红' },
+  { id:'tb',     name:'百里酚蓝', ranges:[{lo:1.2,hi:2.8, low:[226,59,46], high:[242,210,48]},
+                                         {lo:8.0,hi:9.6, low:[242,210,48], high:[31,111,214]}], note:'两段：红→黄 / 黄→蓝' }
+];
+const IND_MAP = Object.fromEntries(INDICATORS.map(i => [i.id, i]));
+
+const SCENARIOS = [
+  { id:'strong', label:'强酸＋强碱', flask:'hcl',   cf:0.10, v0:20, bur:'naoh',  cb:0.10, ind:'pp' },
+  { id:'hac',    label:'醋酸＋NaOH', flask:'hac',   cf:0.10, v0:20, bur:'naoh',  cb:0.10, ind:'pp' },
+  { id:'h3po4',  label:'磷酸三突跃', flask:'h3po4', cf:0.10, v0:20, bur:'naoh',  cb:0.10, ind:'mr' },
+  { id:'na2co3', label:'纯碱＋盐酸', flask:'na2co3',cf:0.10, v0:20, bur:'hcl',   cb:0.10, ind:'pp' },
+  { id:'nh3',    label:'氨水＋盐酸', flask:'nh3',   cf:0.10, v0:20, bur:'hcl',   cb:0.10, ind:'mr' },
+  { id:'h2c2o4', label:'草酸二元',   flask:'h2c2o4',cf:0.10, v0:20, bur:'naoh',  cb:0.10, ind:'pp' },
+  { id:'h3bo3',  label:'硼酸（极弱酸）', flask:'h3bo3', cf:0.10, v0:20, bur:'naoh', cb:0.10, ind:'pp' }
+];
+
+/* ================================================================
+   化学引擎：电离物种分布 + 电荷守恒 + 二分求 pH
+   不使用任何近似公式；弱酸碱、多元酸、任意稀释均统一求解
+   ================================================================ */
+const Chem = {
+  /* 多元酸体系在 h=[H+] 下各去质子化态的相对权重与平均失质子数 z(h)
+     w0=1, wi = w(i-1) * Kai / h ；电荷贡献 = C*(q0 - z) */
+  distribution(kas, h) {
+    const n = kas.length;
+    const w = new Array(n + 1);
+    w[0] = 1;
+    let sum = 1;
+    for (let i = 0; i < n; i++) { w[i + 1] = w[i] * kas[i] / h; sum += w[i + 1]; }
+    let z = 0;
+    for (let i = 1; i <= n; i++) z += i * w[i];
+    z /= sum;
+    return { w, sum, z, frac: w.map(x => x / sum) };
+  },
+
+  /* 电荷守恒残差：正电荷(H+、质子化弱碱、固定阳离子) - 负电荷(OH-、酸根) */
+  residual(pH, comps) {
+    const h = Math.pow(10, -pH);
+    let f = h - KW / h;
+    for (const c of comps) {
+      if (c.kas) f += c.C * ((c.q0 || 0) - this.distribution(c.kas, h).z);
+      if (c.fixedPos) f += c.C * c.fixedPos;
+    }
+    return f;
+  },
+
+  /* F(pH) 严格单调递减（pH 越大残差越小），二分求根 */
+  solvePH(comps) {
+    let lo = -1, hi = 15;
+    if (this.residual(lo, comps) <= 0) { lo = -3; }
+    if (this.residual(hi, comps) >= 0) { hi = 17; }
+    for (let i = 0; i < BISECT_ITERS; i++) {
+      const mid = (lo + hi) / 2;
+      if (this.residual(mid, comps) > 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  },
+
+  componentFrom(s, Cmix) {
+    const c = { C: Cmix };
+    if (s.kas) c.kas = s.kas;
+    if (s.q0) c.q0 = s.q0;
+    if (s.fixedPos) c.fixedPos = s.fixedPos;
+    return c;
+  },
+
+  /* 由设置与已加体积(mL)构造混合液组分；浓度按 V0+Vadd 稀释 */
+  buildComps(st, vAddML) {
+    const V0 = st.v0 / 1000, Va = vAddML / 1000, Vtot = V0 + Va;
+    const comps = [this.componentFrom(SUB_MAP[st.flask], st.cf * V0 / Vtot)];
+    if (vAddML > 1e-9) {
+      comps.push(this.componentFrom(SUB_MAP[st.bur], st.cb * Va / Vtot));
+    }
+    return comps;
+  },
+  pHAt(st, vML) { return this.solvePH(this.buildComps(st, vML)); },
+
+  /* 全量程理论曲线 */
+  curve(st, step) {
+    const s = step || 0.02;
+    const pts = [];
+    for (let v = 0; v <= CAP_ML + 1e-9; v += s) {
+      pts.push({ v: Math.round(v * 1000) / 1000, pH: this.pHAt(st, v) });
+    }
+    return pts;
+  },
+
+  /* 各级化学计量点（按当量数）及计量点前后各一滴的 pH */
+  stages(st) {
+    const sf = SUB_MAP[st.flask], sb = SUB_MAP[st.bur];
+    const nFlask = st.cf * st.v0 / 1000; // 待测物物质的量 mol
+    const out = [];
+    for (let i = 1; i <= sf.eq; i++) {
+      const v = nFlask * i / (st.cb * sb.eq) * 1000; // mL
+      const inScale = v <= CAP_ML + 1e-6;
+      const rec = { index: i, v, inScale, pH: null, pBefore: null, pAfter: null,
+                    jumpLo: null, jumpHi: null, span: null, dSingle: 0 };
+      if (inScale) {
+        rec.pH = this.pHAt(st, v);
+        rec.pBefore = this.pHAt(st, Math.max(0, v - DROP_ML));
+        rec.pAfter = this.pHAt(st, Math.min(CAP_ML, v + DROP_ML));
+        rec.jumpLo = Math.min(rec.pBefore, rec.pAfter);
+        rec.jumpHi = Math.max(rec.pBefore, rec.pAfter);
+        rec.span = Math.abs(rec.pAfter - rec.pBefore);
+        rec.dSingle = Math.max(Math.abs(rec.pH - rec.pBefore), Math.abs(rec.pAfter - rec.pH));
+      }
+      out.push(rec);
+    }
+    return out;
+  },
+
+  /* 反查 pH 对应的滴定体积（pH-V 单调）；超出 0..50mL 曲线范围返回 null */
+  volumeForPH(st, targetPH) {
+    const p0 = this.pHAt(st, 0), p1 = this.pHAt(st, CAP_ML);
+    const increasing = p1 > p0;
+    const loPH = Math.min(p0, p1), hiPH = Math.max(p0, p1);
+    if (targetPH < loPH - 1e-9 || targetPH > hiPH + 1e-9) return null;
+    let lo = 0, hi = CAP_ML;
+    for (let i = 0; i < 42; i++) {
+      const mid = (lo + hi) / 2, p = this.pHAt(st, mid);
+      if ((increasing && p < targetPH) || (!increasing && p > targetPH)) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+};
+
+/* ================================================================
+   指示剂适配判定：把变色 pH 区间反算为体积区间，
+   与计量点及「前后各一滴」窗口比较
+   ================================================================ */
+const Judge = {
+  /* 以计量点前后各 2 滴（±0.10 mL）构成「突跃 pH 区间」J，
+     与指示剂变色区间 R 做重叠判定；同时反算变色对应的体积偏差 */
+  judgeRange(r, st, stage) {
+    const vLo = Chem.volumeForPH(st, r.lo);
+    const vHi = Chem.volumeForPH(st, r.hi);
+    const D = 0.10;
+    const pL = Chem.pHAt(st, Math.max(0, stage.v - D));
+    const pR = Chem.pHAt(st, Math.min(CAP_ML, stage.v + D));
+    const jLo = Math.min(pL, pR), jHi = Math.max(pL, pR), jw = jHi - jLo;
+    const ovL = Math.max(r.lo, jLo), ovH = Math.min(r.hi, jHi);
+    const ov = Math.max(0, ovH - ovL);
+    const rw = r.hi - r.lo;
+    let verdict, score;
+    if (ov <= 1e-9) {
+      const gap = Math.min(Math.abs(r.lo - jHi), Math.abs(r.hi - jLo));
+      if (gap <= 0.5) { verdict = 'marginal'; score = 1; } else { verdict = 'bad'; score = 0; }
+    } else {
+      const rInJ = r.lo >= jLo - 1e-9 && r.hi <= jHi + 1e-9;   // 变色范围落在突跃内
+      const jInR = jLo >= r.lo - 1e-9 && jHi <= r.hi + 1e-9;   // 突跃被变色范围覆盖
+      const coef = ov / Math.min(rw, Math.max(jw, 1e-9));
+      const rCover = ov / rw, jCover = ov / Math.max(jw, 1e-9);
+      if (rInJ || jInR || coef >= 0.75 || (rCover >= 0.85 && jCover >= 0.6)) { verdict = 'ideal'; score = 3; }
+      else if (rCover >= 0.4 || jCover >= 0.6 || coef >= 0.4) { verdict = 'good'; score = 2; }
+      else { verdict = 'marginal'; score = 1; }
+    }
+    let va = null, vb = null, vMid = null, err = null, errPct = null;
+    if (vLo != null && vHi != null) {
+      va = Math.min(vLo, vHi); vb = Math.max(vLo, vHi);
+      vMid = (va + vb) / 2; err = vMid - stage.v;
+      errPct = stage.v > 0 ? err / stage.v * 100 : 0;
+    }
+    return { verdict, score, va, vb, vMid, err, errPct, jLo, jHi, jw, ov, rw };
+  },
+  judgeIndicator(ind, st, stages) {
+    return stages.map(stage => {
+      if (!stage.inScale) {
+        return { stage, results: ind.ranges.map(r => ({ r, verdict: 'na', score: -1, va: null, vb: null })),
+                 best: { verdict: 'na', score: -1 } };
+      }
+      const results = ind.ranges.map(r => Object.assign({ r }, this.judgeRange(r, st, stage)));
+      const best = results.reduce((a, b) => (b.score > a.score ? b : a), results[0]);
+      return { stage, results, best };
+    });
+  },
+  /* 每个计量点的推荐指示剂（ideal/good） */
+  recommendations(st, stages) {
+    return stages.map(stage => {
+      const recs = [];
+      for (const ind of INDICATORS) {
+        const j = this.judgeIndicator(ind, st, [stage])[0];
+        if (j.best && (j.best.verdict === 'ideal' || j.best.verdict === 'good')) {
+          recs.push({ ind, verdict: j.best.verdict });
+        }
+      }
+      return { stage, recs };
+    });
+  }
+};
+
+/* ================================================================
+   颜色工具与指示剂实时颜色
+   ================================================================ */
+function mixRGB(a, b, t) {
+  return [Math.round(a[0] + (b[0] - a[0]) * t),
+          Math.round(a[1] + (b[1] - a[1]) * t),
+          Math.round(a[2] + (b[2] - a[2]) * t)];
+}
+function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+function rangeColor(r, pH) {
+  const lowA = r.lowAlpha == null ? 0.92 : r.lowAlpha;
+  const highA = r.highAlpha == null ? 0.92 : r.highAlpha;
+  if (pH <= r.lo) return { css: rgba(r.low, lowA), t: 0, phase: 'low', rgb: r.low, a: lowA };
+  if (pH >= r.hi) return { css: rgba(r.high, highA), t: 1, phase: 'high', rgb: r.high, a: highA };
+  const t = (pH - r.lo) / (r.hi - r.lo);
+  const rgb = mixRGB(r.low, r.high, t);
+  const a = lowA + (highA - lowA) * t;
+  return { css: rgba(rgb, a), t, phase: 'transition', rgb, a };
+}
+function indicatorColorAt(ind, pH) {
+  const rs = ind.ranges;
+  for (const r of rs) if (pH >= r.lo && pH <= r.hi) return rangeColor(r, pH);
+  if (pH < rs[0].lo) return rangeColor(Object.assign({}, rs[0], { lo: 999, hi: 1000 }), pH);
+  if (pH > rs[rs.length - 1].hi) return rangeColor(Object.assign({}, rs[rs.length - 1], { lo: -999, hi: -1000 }), pH);
+  for (let i = 0; i < rs.length - 1; i++) {
+    if (pH > rs[i].hi && pH < rs[i + 1].lo) return rangeColor(Object.assign({}, rs[i], { lo: -999, hi: -1000 }), pH);
+  }
+  return rangeColor(rs[0], pH);
+}
+function fmtConc(c) { return c.toFixed(2).replace(/0$/, ''); }
+function fmtKa(kas) { return kas.map(k => {
+  if (k >= 1e5) return '完全电离';
+  const exp = Math.floor(Math.log10(k));
+  const mant = k / Math.pow(10, exp);
+  return mant.toFixed(1).replace(/\.0$/, '') + '×10' + (exp < 0 ? '⁻' + (-exp) : String(exp).replace('-', ''));
+}).join(' / '); }
+
+/* ================================================================
+   全局状态
+   ================================================================ */
+const state = {
+  flask: 'hac', cf: 0.10, v0: 20,
+  bur: 'naoh', cb: 0.10,
+  ind: 'pp',
+  drops: 0,
+  trace: [],
+  curve: null,
+  stages: [],
+  zoomIndex: 0,
+  autoTimer: null,
+  autoOn: false,
+  lastDPH: null,
+  soundOn: false
+};
+function setupOf() { return { flask: state.flask, cf: state.cf, v0: state.v0, bur: state.bur, cb: state.cb }; }
+function pHNow() { return state.trace.length ? state.trace[state.trace.length - 1].pH : Chem.pHAt(setupOf(), 0); }
+
+/* ================================================================
+   DOM 辅助与界面构建
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const BUR_Y0 = 46, BUR_Y1 = 294;   // SVG 中 0 mL 与 50 mL 刻度的 y 坐标
+const SCEN_MAP = Object.fromEntries(SCENARIOS.map(s => [s.id, s]));
+
+function selOptions(list, selected) {
+  return list.map(v => {
+    const val = typeof v === 'object' ? v.value : v;
+    const lab = typeof v === 'object' ? v.label : v;
+    return `<option value="${val}"${String(val) === String(selected) ? ' selected' : ''}>${lab}</option>`;
+  }).join('');
+}
+
+function populateSelects() {
+  const subOptions = () => {
+    const acids = SUBSTANCES.filter(s => s.cat === 'acid');
+    const bases = SUBSTANCES.filter(s => s.cat === 'base');
+    const grp = (title, arr) => `<optgroup label="${title}">` +
+      arr.map(s => `<option value="${s.id}">${s.name}（${s.formula}）</option>`).join('') + `</optgroup>`;
+    return grp('酸（可作待测液或滴定剂）', acids) + grp('碱 / 盐（可作待测液或滴定剂）', bases);
+  };
+  $('flaskSub').innerHTML = subOptions();
+  $('buretteSub').innerHTML = subOptions();
+  $('flaskSub').value = state.flask;
+  $('buretteSub').value = state.bur;
+  $('flaskConc').innerHTML = CONC_OPTS.map(c => `<option value="${c}"${c === state.cf ? ' selected' : ''}>${c.toFixed(2)}</option>`).join('');
+  $('buretteConc').innerHTML = CONC_OPTS.map(c => `<option value="${c}"${c === state.cb ? ' selected' : ''}>${c.toFixed(2)}</option>`).join('');
+  $('flaskVol').innerHTML = VOL_OPTS.map(v => `<option value="${v}"${v === state.v0 ? ' selected' : ''}>${v} mL</option>`).join('');
+}
+
+function buildScenarios() {
+  $('scenarios').innerHTML = SCENARIOS.map(s =>
+    `<button class="scenario-btn" data-sc="${s.id}" title="${s.label}">${s.label}</button>`).join('');
+  $('scenarios').addEventListener('click', e => {
+    const b = e.target.closest('[data-sc]');
+    if (b) applyScenario(SCEN_MAP[b.dataset.sc]);
+  });
+}
+
+function buildIndChips() {
+  $('indChips').innerHTML = INDICATORS.map(ind => {
+    const r0 = ind.ranges[0], r1 = ind.ranges[ind.ranges.length - 1];
+    const bg = `linear-gradient(135deg, ${rgba(r0.low, r0.lowAlpha == null ? .95 : r0.lowAlpha)}, ${rgba(r1.high, r1.highAlpha == null ? .95 : r1.highAlpha)})`;
+    return `<button class="ind-chip${ind.id === state.ind ? ' active' : ''}" data-ind="${ind.id}" title="${ind.note}">
+      <span class="ind-dot" style="background:${bg}"></span>${ind.name}</button>`;
+  }).join('');
+  $('indChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-ind]');
+    if (b) selectIndicator(b.dataset.ind);
+  });
+}
+
+function buildDataTable() {
+  $('dataTable').innerHTML =
+    '<thead><tr><th>物质</th><th>化学式</th><th>类别</th><th>电离常数（25 °C）</th><th>说明</th></tr></thead><tbody>' +
+    SUBSTANCES.map(s => {
+      const k = s.kas ? fmtKa(s.kas) : (s.kb ? `Kb=${s.kb.toExponential(1)}` : '强碱（完全电离）');
+      return `<tr><td>${s.name}</td><td>${s.formula}</td><td>${s.cat === 'acid' ? '酸' : '碱/盐'}</td><td>${k}</td><td>${s.note || ''}</td></tr>`;
+    }).join('') + '</tbody>';
+}
+
+function rangeText(ind) {
+  return ind.ranges.map(r => `${r.lo.toFixed(1)}–${r.hi.toFixed(1)}`).join(' / ');
+}
+const VERDICT_META = {
+  ideal:    { txt: '优秀', cls: 'vb-ideal', chip: 'ideal' },
+  good:     { txt: '合适', cls: 'vb-good', chip: 'good' },
+  marginal: { txt: '勉强', cls: 'vb-marginal', chip: 'marginal' },
+  bad:      { txt: '不合适', cls: 'vb-bad', chip: 'bad' },
+  na:       { txt: '超量程', cls: 'vb-na', chip: 'na' }
+};
+
+function applyScenario(sc) {
+  stopAuto();
+  state.flask = sc.flask; state.cf = sc.cf; state.v0 = sc.v0;
+  state.bur = sc.bur; state.cb = sc.cb; state.ind = sc.ind;
+  $('flaskSub').value = sc.flask;
+  $('buretteSub').value = sc.bur;
+  $('flaskConc').value = String(sc.cf);
+  $('buretteConc').value = String(sc.cb);
+  $('flaskVol').value = String(sc.v0);
+  buildIndChips();
+  recomputeSetup();
+}
+
+function selectIndicator(id) {
+  state.ind = id;
+  document.querySelectorAll('.ind-chip').forEach(b => b.classList.toggle('active', b.dataset.ind === id));
+  renderVerdict(); renderTable(); renderRecommend(); updateIndicatorLive();
+  drawMainChart(); drawZoomChart();
+}
+
+/* ---------- 体系重算（换物质/浓度/体积/情景/重置） ---------- */
+function readFormToState() {
+  state.flask = $('flaskSub').value;
+  state.bur = $('buretteSub').value;
+  state.cf = parseFloat($('flaskConc').value);
+  state.cb = parseFloat($('buretteConc').value);
+  state.v0 = parseInt($('flaskVol').value, 10);
+}
+
+function recomputeSetup() {
+  stopAuto();
+  readFormToState();
+  const st = setupOf();
+  state.curve = Chem.curve(st);
+  state.stages = Chem.stages(st);
+  const firstIn = state.stages.findIndex(s => s.inScale);
+  state.zoomIndex = firstIn >= 0 ? firstIn : 0;
+  state.drops = 0;
+  state.lastDPH = null;
+  state.trace = [{ v: 0, pH: Chem.pHAt(st, 0) }];
+  $('dropLayer').innerHTML = '';
+  $('volumeSlider').value = 0;
+  updateScenarioActive();
+  updateSubNote();
+  updateRangeWarn();
+  buildStageTabs();
+  renderVerdict(); renderTable(); renderRecommend();
+  updateReadouts(); updateApparatus(); updateIndicatorLive(); syncSlider();
+  drawMainChart(); drawZoomChart();
+}
+
+function updateScenarioActive() {
+  document.querySelectorAll('.scenario-btn').forEach(b => {
+    const s = SCEN_MAP[b.dataset.sc];
+    b.classList.toggle('active',
+      s.flask === state.flask && s.bur === state.bur &&
+      Math.abs(s.cf - state.cf) < 1e-9 && Math.abs(s.cb - state.cb) < 1e-9 && s.v0 === state.v0);
+  });
+}
+
+function updateSubNote() {
+  const sf = SUB_MAP[state.flask], sb = SUB_MAP[state.bur];
+  $('subNote').textContent =
+    `待测：${sf.name}（${sf.note || ''}）；滴定剂：${sb.name}（${sb.note || ''}）。`;
+}
+
+function updateRangeWarn() {
+  const off = state.stages.filter(s => !s.inScale);
+  const warn = $('rangeWarn');
+  if (off.length) {
+    warn.hidden = false;
+    warn.innerHTML = '⚠️ 第 ' + off.map(s => `${s.index} 计量点 V≈${s.v.toFixed(1)} mL`).join('、') +
+      ' 超出 50 mL 滴定管量程：请提高滴定剂浓度，或降低待测液浓度/初始体积。';
+  } else warn.hidden = true;
+}
+
+/* ---------- 计量点切换标签 ---------- */
+function buildStageTabs() {
+  $('stageTabs').innerHTML = state.stages.map((s, i) => {
+    if (!s.inScale) return `<button class="stage-tab off" disabled title="V=${s.v.toFixed(1)} mL 超出量程">第${s.index}点 · ${s.v.toFixed(0)}mL(超量程)</button>`;
+    return `<button class="stage-tab${i === state.zoomIndex ? ' active' : ''}" data-stage="${i}">
+      第${s.index}计量点 ${s.v.toFixed(2)}mL · pH ${s.pH.toFixed(2)} · 一滴Δ${s.span.toFixed(2)}</button>`;
+  }).join('');
+  $('stageTabs').onclick = e => {
+    const b = e.target.closest('[data-stage]');
+    if (b) { state.zoomIndex = parseInt(b.dataset.stage, 10); buildStageTabs(); drawZoomChart(); }
+  };
+}
+
+/* ---------- 逐滴状态推进 ---------- */
+function spawnDrop() {
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+  g.setAttribute('cx', 96); g.setAttribute('cy', 364);
+  g.setAttribute('rx', 3.1); g.setAttribute('ry', 4.3);
+  g.setAttribute('class', 'droplet');
+  g.style.animationDelay = '0ms';
+  $('dropLayer').appendChild(g);
+  g.addEventListener('animationend', () => g.remove());
+  setTimeout(() => { if (g.isConnected) g.remove(); }, 1400);
+}
+
+function setDrops(target) {
+  target = Math.max(0, Math.min(MAX_DROPS, Math.round(target)));
+  if (target === state.drops) { updateReadouts(); return; }
+  if (target < state.drops) {
+    state.drops = target;
+    state.trace.length = target + 1;
+    const n = state.trace.length;
+    state.lastDPH = n >= 2 ? state.trace[n - 1].pH - state.trace[n - 2].pH : null;
+  } else {
+    while (state.drops < target) {
+      state.drops++;
+      const v = state.drops * DROP_ML;
+      const pH = Chem.pHAt(setupOf(), v);
+      const prev = state.trace[state.trace.length - 1];
+      state.lastDPH = pH - prev.pH;
+      state.trace.push({ v, pH });
+      spawnDrop();
+    }
+  }
+  updateReadouts(); syncSlider(); updateApparatus(); updateIndicatorLive();
+  drawMainChart(); drawZoomChart();
+}
+
+function syncSlider() {
+  const s = $('volumeSlider');
+  if (document.activeElement !== s) s.value = state.drops;
+  $('sliderVal').textContent = (state.drops * DROP_ML).toFixed(2) + ' mL ｜ ' + state.drops + ' 滴';
+}
+
+/* ---------- 自动滴定 ---------- */
+function autoTick() {
+  if (!state.autoOn) return;
+  if (state.drops >= MAX_DROPS) { stopAuto(); return; }
+  setDrops(state.drops + 1);
+  const v = state.drops * DROP_ML;
+  let near = Infinity;
+  for (const s of state.stages) if (s.inScale) near = Math.min(near, Math.abs(v - s.v));
+  state.autoTimer = setTimeout(autoTick, near < 0.7 ? 320 : 55);
+}
+function stopAuto() {
+  state.autoOn = false;
+  clearTimeout(state.autoTimer);
+  const b = $('autoBtn'); if (b) { b.classList.remove('active'); $('autoLabel').textContent = '自动滴定'; }
+  const w = $('apparatusWrap'); if (w) w.classList.remove('stirring');
+}
+function toggleAuto() {
+  if (state.autoOn) { stopAuto(); return; }
+  if (state.drops >= MAX_DROPS) recomputeSetup();
+  state.autoOn = true;
+  $('autoBtn').classList.add('active');
+  $('autoLabel').textContent = '停止';
+  $('apparatusWrap').classList.add('stirring');
+  autoTick();
+}
+
+/* ---------- 装置图形同步 ---------- */
+function flaskFillColors(pH) {
+  const ind = IND_MAP[state.ind];
+  const ic = indicatorColorAt(ind, pH);
+  const base = [125, 211, 252], baseA = 0.42;
+  const a = ic.a + baseA * (1 - ic.a);
+  const r = (ic.rgb[0] * ic.a + base[0] * baseA * (1 - ic.a)) / Math.max(a, 1e-6);
+  const g = (ic.rgb[1] * ic.a + base[1] * baseA * (1 - ic.a)) / Math.max(a, 1e-6);
+  const b = (ic.rgb[2] * ic.a + base[2] * baseA * (1 - ic.a)) / Math.max(a, 1e-6);
+  const fillA = Math.min(0.88, 0.4 + a * 0.5);
+  return { fill: rgba([r, g, b], fillA), surface: rgba(mixRGB([r, g, b], [255, 255, 255], 0.35), Math.min(0.95, fillA + 0.1)) };
+}
+
+function updateApparatus() {
+  const v = state.drops * DROP_ML;
+  const menY = BUR_Y0 + (v / CAP_ML) * (BUR_Y1 - BUR_Y0);
+  const liq = $('burLiquid');
+  liq.setAttribute('y', 20);
+  liq.setAttribute('height', Math.max(0, menY - 20));
+  $('burMeniscus').setAttribute('cy', menY);
+
+  const total = state.v0 + v;
+  const surfY = 466 - ((total - 10) / 60) * 26;           // 10mL→466, 70mL→440
+  const halfW = 9 + ((surfY - 420) / 50) * 35;
+  const colors = flaskFillColors(pHNow());
+  const rect = $('flaskLiquidRect');
+  rect.setAttribute('y', surfY);
+  rect.setAttribute('height', 488 - surfY);
+  rect.setAttribute('fill', colors.fill);
+  const surf = $('flaskSurface');
+  surf.setAttribute('cy', surfY);
+  surf.setAttribute('rx', Math.max(12, halfW - 2.5));
+  surf.setAttribute('fill', colors.surface);
+
+  const sf = SUB_MAP[state.flask], sb = SUB_MAP[state.bur];
+  $('capFlask').textContent = `锥形瓶：${sf.name} ${state.cf.toFixed(2)} mol/L · ${state.v0} mL`;
+  $('capBur').textContent = `滴定管：${sb.name} ${state.cb.toFixed(2)} mol/L · 50 mL`;
+}
+
+/* ---------- 读数 ---------- */
+function updateReadouts() {
+  const pH = pHNow();
+  $('pHNow').textContent = pH.toFixed(2);
+  const ps = $('pHState');
+  if (pH < 6.8) { ps.textContent = '酸性'; ps.className = 'ph-state acid'; }
+  else if (pH <= 7.6) { ps.textContent = '近中性'; ps.className = 'ph-state neutral'; }
+  else { ps.textContent = '碱性'; ps.className = 'ph-state base'; }
+  $('vNow').textContent = (state.drops * DROP_ML).toFixed(2);
+  $('dropsNow').textContent = state.drops;
+  const dp = $('dpHNow');
+  if (state.lastDPH == null) { dp.textContent = '–'; dp.className = ''; $('dpHUnit').textContent = ''; }
+  else {
+    dp.textContent = (state.lastDPH >= 0 ? '+' : '') + state.lastDPH.toFixed(2);
+    dp.className = state.lastDPH >= 0 ? 'dpH-up' : 'dpH-down';
+    $('dpHUnit').textContent = 'pH/滴';
+  }
+}
+
+/* ---------- 指示剂实时状态 ---------- */
+function updateIndicatorLive() {
+  const pH = pHNow();
+  const ind = IND_MAP[state.ind];
+  const ic = indicatorColorAt(ind, pH);
+  $('liveSwatch').style.background = ic.css;
+  let phaseTxt;
+  if (ic.phase === 'low') phaseTxt = `处于变色区间 ${rangeText(ind)} 之下，呈低色端颜色`;
+  else if (ic.phase === 'high') phaseTxt = `已越过变色区间，呈高色端颜色`;
+  else phaseTxt = `正在变色中（进度 ${Math.round(ic.t * 100)}%）`;
+  $('liveText').innerHTML =
+    `<b>${ind.name}</b>（变色范围 ${rangeText(ind)}，${ind.note}）<br>当前 pH=${pH.toFixed(2)}：${phaseTxt}`;
+}
+
+/* ---------- 判定卡片 / 表格 / 推荐 ---------- */
+function explainFor(ind, j) {
+  const st = j.stage, b = j.best, r = b.r;
+  if (b.verdict === 'na') return `变色 pH 区间 ${r.lo.toFixed(1)}–${r.hi.toFixed(1)} 在当前 0–50 mL 曲线范围内未出现（计量点可能超出量程）。`;
+  const jumpTxt = `计量点附近 ±0.10 mL（前后各 2 滴）突跃 pH 约 <span class="vol-map">${b.jLo.toFixed(2)}–${b.jHi.toFixed(2)}</span>`;
+  const vol = b.va != null
+    ? `变色区间 ${r.lo.toFixed(1)}–${r.hi.toFixed(1)} 反算对应体积约 <span class="vol-map">${b.va.toFixed(2)}–${b.vb.toFixed(2)} mL</span>（中点偏离计量点 ${Math.abs(b.err).toFixed(2)} mL，${Math.abs(b.errPct).toFixed(2)}%）`
+    : `变色区间 ${r.lo.toFixed(1)}–${r.hi.toFixed(1)} 在曲线体积范围内未完整出现`;
+  if (b.verdict === 'ideal')
+    return `${jumpTxt}；指示剂「${ind.name}」的变色范围与该突跃高度重合（${vol}），终点可准确落在第${st.index}计量点 ${st.v.toFixed(2)} mL 附近，<b>选择合适</b>。`;
+  if (b.verdict === 'good')
+    return `${jumpTxt}；变色范围与突跃有明显重叠（${vol}），可用于指示第${st.index}计量点，<b>选择合适</b>，但颜色判读需在过渡中段留意。`;
+  if (b.verdict === 'marginal')
+    return `${jumpTxt}；变色范围仅与突跃边缘相切或相距不远（${vol}），对第${st.index}计量点<b>勉强可用</b>，终点会提前或滞后数滴，建议换用重合更好的指示剂。`;
+  return `${jumpTxt}；变色范围 ${r.lo.toFixed(1)}–${r.hi.toFixed(1)} 完全偏离该突跃（${vol}），变色时滴定体积与第${st.index}计量点 ${st.v.toFixed(2)} mL 相差很大，会造成显著误差，<b>不适合</b>指示此计量点。`;
+}
+
+function renderVerdict() {
+  const ind = IND_MAP[state.ind];
+  const judgments = Judge.judgeIndicator(ind, setupOf(), state.stages);
+  let html = `<div class="verdict-head">
+      <span class="ind-dot" style="width:22px;height:22px;background:linear-gradient(135deg,${rgba(ind.ranges[0].low, .95)},${rgba(ind.ranges[ind.ranges.length - 1].high, .95)})"></span>
+      <div style="min-width:0"><div class="verdict-title">${ind.name}</div>
+      <div class="verdict-sub">变色范围 ${rangeText(ind)} ｜ ${ind.note}</div></div>
+    </div>`;
+  for (const j of judgments) {
+    const st = j.stage, meta = VERDICT_META[j.best.verdict] || VERDICT_META.na;
+    if (!st.inScale) {
+      html += `<div class="stage-verdict"><div class="sv-line"><span class="sv-name">第${st.index}计量点</span>
+        <span class="verdict-badge vb-na">超出量程</span>
+        <span class="verdict-sub vol-map">V≈${st.v.toFixed(2)} mL（&gt;50 mL）</span></div>
+        <p>该计量点不在滴定管量程内，无法在本设置下直接观察其突跃与指示剂判定。</p></div>`;
+      continue;
+    }
+    html += `<div class="stage-verdict">
+      <div class="sv-line">
+        <span class="sv-name">第${st.index}计量点</span>
+        <span class="verdict-badge ${meta.cls}">${meta.txt}</span>
+        <span class="verdict-sub vol-map">V=${st.v.toFixed(2)} mL ｜ pH=${st.pH.toFixed(2)} ｜ 前后一滴跨度 ΔpH=${st.span.toFixed(2)}（单滴最大 ${st.dSingle.toFixed(2)}）</span>
+      </div><p>${explainFor(ind, j)}</p></div>`;
+  }
+  $('indVerdict').innerHTML = html;
+}
+
+function renderTable() {
+  const head = $('indTableHead');
+  head.innerHTML = '<th>指示剂</th><th>变色范围 pH</th>' +
+    state.stages.map(s => `<th title="V=${s.v.toFixed(2)} mL${s.inScale ? '，pH=' + s.pH.toFixed(2) : '，超量程'}">第${s.index}点${s.inScale ? '<br><span class="range-text">' + s.v.toFixed(1) + 'mL</span>' : '<br><span class="range-text">超量程</span>'}</th>`).join('');
+  const st = setupOf();
+  $('indTableBody').innerHTML = INDICATORS.map(ind => {
+    const js = Judge.judgeIndicator(ind, st, state.stages);
+    const cells = js.map(j => {
+      const m = VERDICT_META[j.best.verdict] || VERDICT_META.na;
+      const tip = j.best.va != null
+        ? `${ind.name} 对第${j.stage.index}点：${m.txt}；变色体积 ${j.best.va.toFixed(2)}-${j.best.vb.toFixed(2)}mL，中点偏差 ${j.best.err.toFixed(2)}mL`
+        : `${ind.name} 对第${j.stage.index}点：${m.txt}`;
+      return `<td><span class="v-chip ${m.chip}" title="${tip}">${m.txt}</span></td>`;
+    }).join('');
+    return `<tr data-indrow="${ind.id}" class="${ind.id === state.ind ? 'selected' : ''}">
+      <td><b>${ind.name}</b></td><td class="range-text">${rangeText(ind)}</td>${cells}</tr>`;
+  }).join('');
+  $('indTableBody').querySelectorAll('[data-indrow]').forEach(tr => {
+    tr.addEventListener('click', () => selectIndicator(tr.dataset.indrow));
+  });
+}
+
+function renderRecommend() {
+  const recs = Judge.recommendations(setupOf(), state.stages);
+  let html = '<b>本体系推荐：</b>';
+  for (const r of recs) {
+    const st = r.stage;
+    if (!st.inScale) { html += `<div class="rec-line">第${st.index}计量点（${st.v.toFixed(0)} mL，超量程）：—</div>`; continue; }
+    const chips = r.recs.length
+      ? r.recs.map(x => `<button class="rec-chip" data-recind="${x.ind.id}">${x.ind.name}（${VERDICT_META[x.verdict].txt}）</button>`).join('')
+      : '<span class="verdict-sub">该突跃过小，常用指示剂均难以准确指示</span>';
+    html += `<div class="rec-line">第${st.index}计量点 pH≈${st.pH.toFixed(2)}：${chips}</div>`;
+  }
+  $('recommend').innerHTML = html;
+  $('recommend').querySelectorAll('[data-recind]').forEach(b =>
+    b.addEventListener('click', () => selectIndicator(b.dataset.recind)));
+}
+
+/* ---------- 事件绑定 ---------- */
+function bindEvents() {
+  ['flaskSub', 'buretteSub', 'flaskConc', 'buretteConc', 'flaskVol'].forEach(id =>
+    $(id).addEventListener('change', recomputeSetup));
+  $('dropBtn').addEventListener('click', () => setDrops(state.drops + 1));
+  $('resetBtn').addEventListener('click', recomputeSetup);
+  $('autoBtn').addEventListener('click', toggleAuto);
+  $('volumeSlider').addEventListener('input', e => setDrops(parseInt(e.target.value, 10)));
+
+  /* 拖动滴定管 */
+  const hit = $('burHit'), svg = $('apparatus');
+  let drag = null;
+  const svgY = e => {
+    const r = svg.getBoundingClientRect();
+    return (e.clientY - r.top) / r.height * 500;
+  };
+  hit.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { hit.setPointerCapture(e.pointerId); } catch (_) {}
+    drag = { startY: svgY(e), startDrops: state.drops };
+    hit.style.cursor = 'grabbing';
+  });
+  hit.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const y = svgY(e);
+    const v = (y - BUR_Y0) / (BUR_Y1 - BUR_Y0) * CAP_ML;
+    setDrops(Math.round(v / DROP_ML));
+  });
+  const endDrag = () => { drag = null; hit.style.cursor = 'grab'; };
+  hit.addEventListener('pointerup', endDrag);
+  hit.addEventListener('pointercancel', endDrag);
+
+  /* 主题 */
+  const themeIcon = $('themeIcon');
+  const moon = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+  const sun = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+  const paintThemeIcon = () => { themeIcon.innerHTML = currentTheme() === 'dark' ? sun : moon; };
+  window.currentTheme = () => {
+    const a = document.documentElement.getAttribute('data-theme');
+    if (a) return a;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+  paintThemeIcon();
+  $('themeBtn').addEventListener('click', () => {
+    document.documentElement.setAttribute('data-theme', currentTheme() === 'dark' ? 'light' : 'dark');
+    paintThemeIcon(); drawMainChart(); drawZoomChart();
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (!document.documentElement.getAttribute('data-theme')) { paintThemeIcon(); drawMainChart(); drawZoomChart(); }
+  });
+
+  /* 帮助弹窗 */
+  const modal = $('helpModal');
+  const openHelp = () => { modal.hidden = false; };
+  const closeHelp = () => { modal.hidden = true; };
+  $('helpBtn').addEventListener('click', openHelp);
+  $('helpClose').addEventListener('click', closeHelp);
+  $('helpOk').addEventListener('click', closeHelp);
+  modal.addEventListener('click', e => { if (e.target === modal) closeHelp(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
+
+  window.addEventListener('resize', () => { drawMainChart(); drawZoomChart(); });
+}
+
+/* ================================================================
+   Canvas 图表
+   ================================================================ */
+const CHART_FONT = '11.5px -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function chartPalette() {
+  return {
+    grid: cssVar('--grid') || '#e7edf7', axis: cssVar('--axis') || '#9db0cc',
+    text: cssVar('--chart-text') || '#51637e', curve: cssVar('--curve') || '#4f46e5',
+    trace: cssVar('--trace') || '#0e7490', eq: cssVar('--eq') || '#d97706',
+    marker: cssVar('--marker') || '#e11d48', panel: cssVar('--panel') || '#ffffff'
+  };
+}
+function fitCanvas(cv) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function niceStep(raw) {
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n = raw / mag;
+  const s = n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10;
+  return s * mag;
+}
+function drawIndicatorBands(ctx, X, Y, M, pw, ph, yDomain) {
+  const ind = IND_MAP[state.ind];
+  for (const r of ind.ranges) {
+    const yTop = Y(r.hi), yBot = Y(r.lo);
+    ctx.fillStyle = rgba(r.high, 0.13);
+    ctx.fillRect(M.l, yTop, pw, yBot - yTop);
+    ctx.strokeStyle = rgba(r.high, 0.75);
+    ctx.lineWidth = 1.2; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(M.l, yTop); ctx.lineTo(M.l + pw, yTop); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(M.l, yBot); ctx.lineTo(M.l + pw, yBot); ctx.stroke();
+    ctx.setLineDash([]);
+    if (yDomain) { /* 放大图按 y 域裁剪标签 */ }
+    const label = `${ind.name} ${r.lo.toFixed(1)}–${r.hi.toFixed(1)}`;
+    ctx.font = '600 10.5px ' + CHART_FONT;
+    const tw = ctx.measureText(label).width + 12;
+    const ly = (yTop + yBot) / 2;
+    const lx = M.l + pw - tw - 6;
+    if (ly > M.t + 8 && ly < M.t + ph - 6) {
+      roundRectPath(ctx, lx, ly - 9, tw, 18, 9);
+      ctx.fillStyle = rgba(r.high, 0.92); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx + 6, ly + 0.5);
+    }
+  }
+}
+
+/* ---------- 主图 ---------- */
+let mainView = null, mainHover = null, mainRaf = 0;
+function drawMainChart() {
+  const cv = $('mainChart');
+  if (!cv || !cv.clientWidth) return;
+  const { ctx, w, h } = fitCanvas(cv);
+  const P = chartPalette();
+  ctx.clearRect(0, 0, w, h);
+  const stageCount = state.stages.filter(s => s.inScale).length;
+  const M = { l: 50, r: 16, t: 34 + Math.min(stageCount - 1, 2) * 15, b: 40 };
+  const pw = w - M.l - M.r, ph = h - M.t - M.b;
+  const X = v => M.l + (v / CAP_ML) * pw;
+  const Y = p => M.t + ((14 - p) / 14) * ph;
+  mainView = { M, w, h, pw, ph, X, Y };
+
+  /* 网格与坐标 */
+  ctx.font = CHART_FONT; ctx.textBaseline = 'middle';
+  for (let p = 0; p <= 14; p += 2) {
+    const y = Y(p);
+    ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(M.l, y); ctx.lineTo(M.l + pw, y); ctx.stroke();
+    ctx.fillStyle = P.text; ctx.textAlign = 'right';
+    ctx.fillText(String(p), M.l - 9, y);
+  }
+  for (let v = 0; v <= CAP_ML; v += 5) {
+    const x = X(v);
+    ctx.strokeStyle = P.grid;
+    ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + ph); ctx.stroke();
+    ctx.fillStyle = P.text; ctx.textAlign = 'center';
+    ctx.fillText(String(v), x, M.t + ph + 16);
+  }
+  ctx.strokeStyle = P.axis; ctx.lineWidth = 1.2;
+  ctx.strokeRect(M.l, M.t, pw, ph);
+  ctx.fillStyle = P.text; ctx.font = '600 12px ' + CHART_FONT;
+  ctx.textAlign = 'center';
+  ctx.fillText('加入滴定剂体积 V / mL', M.l + pw / 2, h - 10);
+  ctx.save();
+  ctx.translate(15, M.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('pH', 0, 0); ctx.restore();
+
+  /* 指示剂色带 */
+  drawIndicatorBands(ctx, X, Y, M, pw, ph, null);
+
+  /* 计量点虚线 + 顶部标签（贪心分泳道防重叠） */
+  const chips = state.stages.filter(s => s.inScale).map(s => ({ s, x: X(s.v) }));
+  chips.sort((a, b) => a.x - b.x);
+  const lanes = [];
+  for (const c of chips) {
+    const cw = 108; let lane = 0;
+    while (lanes[lane] && lanes[lane].some(seg => c.x + cw / 2 + 5 > seg[0] && c.x - cw / 2 - 5 < seg[1])) lane++;
+    (lanes[lane] = lanes[lane] || []).push([c.x - cw / 2, c.x + cw / 2]);
+    c.lane = lane;
+  }
+  for (const c of chips) {
+    const s = c.s, x = X(s.v);
+    ctx.strokeStyle = P.eq; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + ph); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(x, Y(s.pH), 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = P.eq; ctx.fill(); ctx.strokeStyle = P.panel; ctx.lineWidth = 1.5; ctx.stroke();
+    const text = `第${s.index}计量点 ${s.v.toFixed(1)}mL · pH${s.pH.toFixed(1)}`;
+    ctx.font = '600 10.5px ' + CHART_FONT;
+    const tw = ctx.measureText(text).width + 14;
+    const cy = 12 + c.lane * 15;
+    roundRectPath(ctx, c.x - tw / 2, cy - 8.5, tw, 17, 8.5);
+    ctx.fillStyle = P.eq; ctx.fill();
+    ctx.fillStyle = '#1a1205'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, c.x, cy + 0.5);
+  }
+
+  /* 理论精确曲线 */
+  if (state.curve && state.curve.length) {
+    ctx.beginPath();
+    state.curve.forEach((p, i) => { const x = X(p.v), y = Y(p.pH); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = P.curve; ctx.lineWidth = 2; ctx.globalAlpha = 0.9;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  /* 实验轨迹（逐滴） */
+  const tr = state.trace;
+  if (tr.length > 1) {
+    ctx.beginPath();
+    tr.forEach((p, i) => { const x = X(p.v), y = Y(p.pH); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = P.trace; ctx.lineWidth = 3.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.stroke();
+    if (state.drops <= 220) {
+      for (const p of tr) {
+        ctx.beginPath(); ctx.arc(X(p.v), Y(p.pH), 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = P.trace; ctx.fill();
+      }
+    }
+  }
+
+  /* 当前点 */
+  const cvV = state.drops * DROP_ML, cvP = pHNow();
+  const cx = X(cvV), cy = Y(cvP);
+  ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+  ctx.fillStyle = rgba(chartPalette().marker, 0.18); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+  ctx.fillStyle = P.marker; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+
+  /* 悬浮十字线 + 提示 */
+  if (mainHover) {
+    const hx = X(mainHover.v), hy = Y(mainHover.pH);
+    ctx.strokeStyle = P.axis; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(hx, M.t); ctx.lineTo(hx, M.t + ph); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(M.l, hy); ctx.lineTo(M.l + pw, hy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = P.curve; ctx.fill();
+    const lines = [`V = ${mainHover.v.toFixed(2)} mL`, `pH = ${mainHover.pH.toFixed(3)}`];
+    ctx.font = '600 11.5px ' + CHART_FONT;
+    const tw = Math.max(...lines.map(t => ctx.measureText(t).width)) + 16;
+    const th = 34;
+    let tx = hx + 12, ty = hy - th - 8;
+    if (tx + tw > w - 4) tx = hx - tw - 12;
+    if (ty < 4) ty = hy + 12;
+    roundRectPath(ctx, tx, ty, tw, th, 9);
+    ctx.fillStyle = P.panel; ctx.fill();
+    ctx.strokeStyle = P.line || P.axis; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = P.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    lines.forEach((t, i) => ctx.fillText(t, tx + 8, ty + 12 + i * 15));
+  }
+}
+
+/* ---------- 放大图 ---------- */
+let zoomCache = null;
+function getZoomData(stg) {
+  const key = JSON.stringify(setupOf()) + '#' + state.zoomIndex;
+  if (zoomCache && zoomCache.key === key) return zoomCache;
+  const half = 0.8;
+  let x0 = Math.max(0, stg.v - half), x1 = Math.min(CAP_ML, stg.v + half);
+  if (x1 - x0 < 1.4) { const c = (x0 + x1) / 2; x0 = Math.max(0, c - 0.7); x1 = Math.min(CAP_ML, c + 0.7); }
+  const pts = [];
+  for (let v = x0; v <= x1 + 1e-9; v += 0.004) pts.push({ v, pH: Chem.pHAt(setupOf(), v) });
+  const markers = [];
+  const k0 = Math.ceil(x0 / DROP_ML - 1e-9), k1 = Math.floor(x1 / DROP_ML + 1e-9);
+  for (let k = k0; k <= k1; k++) { const v = k * DROP_ML; markers.push({ v, pH: Chem.pHAt(setupOf(), v) }); }
+  zoomCache = { key, x0, x1, pts, markers };
+  return zoomCache;
+}
+
+function drawZoomChart() {
+  const cv = $('zoomChart');
+  if (!cv || !cv.clientWidth) return;
+  const { ctx, w, h } = fitCanvas(cv);
+  const P = chartPalette();
+  ctx.clearRect(0, 0, w, h);
+  const stg = state.stages[state.zoomIndex];
+  if (!stg || !stg.inScale) {
+    ctx.fillStyle = P.text; ctx.font = CHART_FONT; ctx.textAlign = 'center';
+    ctx.fillText('当前计量点超出滴定管量程，无法放大', w / 2, h / 2);
+    $('zoomNote').textContent = '';
+    return;
+  }
+  const zd = getZoomData(stg);
+  const M = { l: 50, r: 18, t: 18, b: 38 };
+  const pw = w - M.l - M.r, ph = h - M.t - M.b;
+  let y0 = Math.max(0, Math.min(stg.pH, stg.pBefore, stg.pAfter) - 0.7);
+  let y1 = Math.min(14, Math.max(stg.pH, stg.pBefore, stg.pAfter) + 0.7);
+  if (y1 - y0 < 1.2) { const c = (y0 + y1) / 2; y0 = Math.max(0, c - 0.6); y1 = Math.min(14, c + 0.6); }
+  const X = v => M.l + ((v - zd.x0) / (zd.x1 - zd.x0)) * pw;
+  const Y = p => M.t + ((y1 - p) / (y1 - y0)) * ph;
+
+  /* 网格 */
+  ctx.font = CHART_FONT; ctx.textBaseline = 'middle';
+  const yStep = niceStep((y1 - y0) / 5);
+  for (let p = Math.ceil(y0 / yStep) * yStep; p <= y1 + 1e-9; p += yStep) {
+    const y = Y(p);
+    ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(M.l, y); ctx.lineTo(M.l + pw, y); ctx.stroke();
+    ctx.fillStyle = P.text; ctx.textAlign = 'right';
+    ctx.fillText(p.toFixed(yStep < 1 ? 1 : 0), M.l - 9, y);
+  }
+  const xStep = 0.2;
+  for (let v = Math.ceil(zd.x0 / xStep) * xStep; v <= zd.x1 + 1e-9; v += xStep) {
+    const x = X(v);
+    ctx.strokeStyle = P.grid;
+    ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + ph); ctx.stroke();
+    ctx.fillStyle = P.text; ctx.textAlign = 'center';
+    ctx.fillText(v.toFixed(1), x, M.t + ph + 15);
+  }
+  ctx.strokeStyle = P.axis; ctx.lineWidth = 1.2;
+  ctx.strokeRect(M.l, M.t, pw, ph);
+  ctx.fillStyle = P.text; ctx.font = '600 11.5px ' + CHART_FONT; ctx.textAlign = 'center';
+  ctx.fillText('V / mL（计量点附近 ±0.8 mL）', M.l + pw / 2, h - 9);
+  ctx.save(); ctx.translate(15, M.t + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText('pH', 0, 0); ctx.restore();
+
+  /* 一滴窗口底纹 */
+  ctx.fillStyle = rgba(P.eq === '#fbbf24' ? [251, 191, 36] : [217, 119, 6], 0.08);
+  ctx.fillRect(X(stg.v - DROP_ML), M.t, X(stg.v + DROP_ML) - X(stg.v - DROP_ML), ph);
+
+  /* 指示剂色带（仅与 y 域相交部分） */
+  const ind = IND_MAP[state.ind];
+  for (const r of ind.ranges) {
+    const top = Math.max(r.hi, y0), bot = Math.min(r.lo, y1);
+    if (bot <= top) continue;
+    ctx.fillStyle = rgba(r.high, 0.14);
+    ctx.fillRect(M.l, Y(top), pw, Y(bot) - Y(top));
+    ctx.strokeStyle = rgba(r.high, 0.7); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.1;
+    if (r.lo >= y0 && r.lo <= y1) { ctx.beginPath(); ctx.moveTo(M.l, Y(r.lo)); ctx.lineTo(M.l + pw, Y(r.lo)); ctx.stroke(); }
+    if (r.hi >= y0 && r.hi <= y1) { ctx.beginPath(); ctx.moveTo(M.l, Y(r.hi)); ctx.lineTo(M.l + pw, Y(r.hi)); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+
+  /* 计量点线 */
+  ctx.strokeStyle = P.eq; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(X(stg.v), M.t); ctx.lineTo(X(stg.v), M.t + ph); ctx.stroke();
+  ctx.setLineDash([]);
+
+  /* 精细理论曲线 */
+  ctx.beginPath();
+  zd.pts.forEach((p, i) => { const x = X(p.v), y = Y(p.pH); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = P.curve; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+
+  /* 逐滴网格点 */
+  for (const m of zd.markers) {
+    ctx.beginPath(); ctx.arc(X(m.v), Y(m.pH), 3, 0, Math.PI * 2);
+    ctx.fillStyle = P.trace; ctx.globalAlpha = 0.75; ctx.fill(); ctx.globalAlpha = 1;
+  }
+
+  /* 三个关键滴点：前一滴（左标注）/ 计量点（上标注）/ 后一滴（右标注），
+     白色描边保证在曲线上可读；错开摆放避免多点位标签重叠 */
+  const keys = [
+    { v: stg.v - DROP_ML, pH: stg.pBefore, color: P.trace, text: '前一滴 ' + stg.pBefore.toFixed(2), side: 'left' },
+    { v: stg.v, pH: stg.pH, color: P.eq, text: '计量点 ' + stg.pH.toFixed(2), side: 'top' },
+    { v: stg.v + DROP_ML, pH: stg.pAfter, color: P.marker, text: '后一滴 ' + stg.pAfter.toFixed(2), side: 'right' }
+  ];
+  ctx.font = '700 11px ' + CHART_FONT;
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  for (const k of keys) {
+    if (k.v < zd.x0 - 1e-9 || k.v > zd.x1 + 1e-9) continue;
+    const x = X(k.v), y = Y(k.pH);
+    ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = k.color; ctx.fill();
+    ctx.strokeStyle = P.panel; ctx.lineWidth = 2; ctx.stroke();
+    const tw = ctx.measureText(k.text).width;
+    let tx, ty, align;
+    if (k.side === 'left') { tx = x - 9; ty = y; align = 'right'; }
+    else if (k.side === 'right') { tx = x + 9; ty = y; align = 'left'; }
+    else { tx = x; ty = y - 13; align = 'center'; }
+    if (align === 'right' && tx - tw < M.l + 2) { align = 'left'; tx = x + 9; }
+    if (align === 'left' && tx + tw > M.l + pw - 2) { align = 'right'; tx = x - 9; }
+    ty = Math.max(M.t + 7, Math.min(M.t + ph - 7, ty));
+    ctx.textAlign = align;
+    ctx.lineWidth = 3.5; ctx.strokeStyle = P.panel;
+    ctx.strokeText(k.text, tx, ty);
+    ctx.fillStyle = k.color;
+    ctx.fillText(k.text, tx, ty);
+  }
+
+  /* 当前滴定位置 */
+  const curV = state.drops * DROP_ML;
+  if (curV >= zd.x0 && curV <= zd.x1) {
+    ctx.beginPath(); ctx.arc(X(curV), Y(pHNow()), 7.5, 0, Math.PI * 2);
+    ctx.strokeStyle = P.marker; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  /* 文字说明 */
+  const j = Judge.judgeIndicator(IND_MAP[state.ind], setupOf(), [stg])[0].best;
+  const vm = VERDICT_META[j.verdict] || VERDICT_META.na;
+  let note = `第${stg.index}计量点 V=${stg.v.toFixed(2)} mL，精确 pH=${stg.pH.toFixed(3)}；` +
+    `计量点前后各一滴的 pH 为 ${stg.pBefore.toFixed(2)} → ${stg.pAfter.toFixed(2)}，` +
+    `两滴跨度 <b>ΔpH=${stg.span.toFixed(2)}</b>，单滴最大跳变 <b>${stg.dSingle.toFixed(2)}</b>。`;
+  if (j.va != null) note += ` 当前指示剂「${IND_MAP[state.ind].name}」对此点判定：<b style="color:var(--${j.verdict === 'ideal' || j.verdict === 'good' ? 'green' : j.verdict === 'marginal' ? 'amber' : 'red'})">${vm.txt}</b>（变色中点偏差 ${Math.abs(j.err).toFixed(2)} mL）。`;
+  $('zoomNote').innerHTML = note;
+}
+
+/* ---------- 主图交互 ---------- */
+function bindChartInteraction() {
+  const mc = $('mainChart');
+  mc.addEventListener('pointermove', e => {
+    if (!mainView) return;
+    const rect = mc.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const v = (x - mainView.M.l) / mainView.pw * CAP_ML;
+    if (v < 0 || v > CAP_ML || !state.curve) { mainHover = null; }
+    else {
+      let best = state.curve[0], bd = Infinity;
+      for (const p of state.curve) { const d = Math.abs(p.v - v); if (d < bd) { bd = d; best = p; } }
+      mainHover = { v: best.v, pH: best.pH };
+    }
+    if (!mainRaf) { mainRaf = requestAnimationFrame(() => { mainRaf = 0; drawMainChart(); }); }
+  });
+  mc.addEventListener('pointerleave', () => { mainHover = null; drawMainChart(); });
+  mc.addEventListener('click', e => {
+    if (!mainView) return;
+    const rect = mc.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const v = (x - mainView.M.l) / mainView.pw * CAP_ML;
+    const pxPerML = mainView.pw / CAP_ML;
+    let bi = -1, bd = 15;
+    state.stages.forEach((s, i) => {
+      if (!s.inScale) return;
+      const d = Math.abs(s.v - v) * pxPerML;
+      if (d < bd) { bd = d; bi = i; }
+    });
+    if (bi >= 0) { state.zoomIndex = bi; buildStageTabs(); drawZoomChart(); }
+  });
+}
+
+/* ---------- 滴定管刻度 ---------- */
+function buildScaleTicks() {
+  let html = '';
+  for (let v = 0; v <= CAP_ML; v += 1) {
+    const y = BUR_Y0 + (v / CAP_ML) * (BUR_Y1 - BUR_Y0);
+    const major = v % 5 === 0;
+    html += `<line class="scale-tick${major ? ' major' : ''}" x1="106" y1="${y.toFixed(1)}" x2="${major ? 119 : 113}" y2="${y.toFixed(1)}"/>`;
+    if (v % 10 === 0) html += `<text class="scale-label" x="124" y="${(y + 3.5).toFixed(1)}">${v}</text>`;
+  }
+  $('scaleTicks').innerHTML = html;
+}
+
+/* ---------- 启动 ---------- */
+function init() {
+  buildScaleTicks();
+  populateSelects();
+  buildScenarios();
+  buildIndChips();
+  buildDataTable();
+  bindEvents();
+  bindChartInteraction();
+  recomputeSetup();
+  const h = location.hash;
+  const sm = h.match(/sc=([a-z0-9]+)/);
+  if (sm && SCEN_MAP[sm[1]]) applyScenario(SCEN_MAP[sm[1]]);
+  const dm = h.match(/drops=(\d+)/);
+  if (dm) setTimeout(() => setDrops(parseInt(dm[1], 10)), 600);
+}
+if (typeof window !== 'undefined') {
+  window.TitrationLab = { Chem, Judge, state, setupOf, setDrops, recomputeSetup, applyScenario, INDICATORS, SUBSTANCES, SCENARIOS };
+}
+if (typeof document !== 'undefined') init();
+
+
+
+</script>
+</body>
+</html>
