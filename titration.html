@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>酸碱滴定模拟实验室</title>
+<style>
+:root{
+  --bg:#f4f6fa; --panel:#ffffff; --fg:#1c2533; --muted:#5d6b80; --line:#d9e0ea;
+  --accent:#2563c9; --accent-soft:#e3edfc; --good:#15803d; --warn:#b45309; --bad:#b91c1c;
+  --acid:#d94848; --base:#2f7ed8; --chip:#eef2f8; --shadow:0 2px 10px rgba(20,35,60,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161f; --panel:#1a2230; --fg:#e6ebf3; --muted:#98a5b8; --line:#2c3849;
+    --accent:#6ea3ff; --accent-soft:#1e2c45; --good:#4ade80; --warn:#fbbf24; --bad:#f87171;
+    --acid:#f07a7a; --base:#6ab0ff; --chip:#242f41; --shadow:0 2px 10px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161f; --panel:#1a2230; --fg:#e6ebf3; --muted:#98a5b8; --line:#2c3849;
+  --accent:#6ea3ff; --accent-soft:#1e2c45; --good:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  --acid:#f07a7a; --base:#6ab0ff; --chip:#242f41; --shadow:0 2px 10px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:14px; line-height:1.5;
+  padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+         max(20px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+}
+header.app{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+header.app h1{font-size:20px;margin:0}
+header.app .sub{color:var(--muted);font-size:12.5px}
+.theme-btn{margin-left:auto;background:var(--panel);border:1px solid var(--line);color:var(--fg);
+  border-radius:8px;padding:5px 10px;cursor:pointer;font-size:12.5px}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:14px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px}
+.panel h2{font-size:14.5px;margin:0 0 10px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+select,input[type=range]{width:100%}
+select{background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:9px;
+  padding:8px 9px;font-size:13.5px;appearance:none;-webkit-appearance:none;cursor:pointer}
+.conc-row{display:flex;gap:8px}
+.conc-row select{flex:1}
+.hint{font-size:11.5px;color:var(--muted);margin-top:3px}
+.stage{display:flex;gap:10px;align-items:center;margin:14px 0 8px}
+.stage .vessel{flex:0 0 auto}
+.readouts{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.ro{background:var(--chip);border-radius:10px;padding:7px 9px;min-width:0}
+.ro .k{font-size:11px;color:var(--muted)}
+.ro .v{font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ro .v small{font-size:11px;font-weight:400;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+button.act{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent);
+  border-radius:9px;padding:7px 11px;font-size:13px;cursor:pointer;font-weight:600}
+button.act.ghost{background:transparent;border-color:var(--line);color:var(--fg);font-weight:500}
+button.act:active{transform:translateY(1px)}
+.drag-tip{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
+.burette-wrap{display:flex;justify-content:center;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.burette-wrap:active{cursor:grabbing}
+.flash{border-radius:10px;padding:8px 10px;font-size:12.5px;margin-top:10px;display:none}
+.flash.show{display:block}
+.flash.jump{background:rgba(185,28,28,.10);color:var(--bad);border:1px solid rgba(185,28,28,.35)}
+.flash.info{background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent)}
+.chart-wrap{position:relative;width:100%}
+canvas{width:100%;display:block;border-radius:10px;background:var(--panel)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+table.data{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.data th,table.data td{border-bottom:1px solid var(--line);padding:5px 7px;text-align:right}
+table.data th:first-child,table.data td:first-child{text-align:left}
+table.data tr.ep{background:var(--accent-soft);font-weight:650}
+.table-scroll{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.ep-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px;margin-top:10px}
+.ep-card{border:1px solid var(--line);border-radius:11px;padding:10px;background:var(--chip)}
+.ep-card h3{margin:0 0 6px;font-size:13px}
+.ep-card .row{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin:3px 0}
+.ep-card .row span{color:var(--muted)}
+.badge{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:650;margin-top:5px}
+.badge.good{background:rgba(21,128,61,.14);color:var(--good)}
+.badge.bad{background:rgba(185,28,28,.12);color:var(--bad)}
+.badge.warn{background:rgba(180,83,9,.14);color:var(--warn)}
+.ind-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.ind-pick button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:99px;
+  padding:5px 10px;font-size:12px;cursor:pointer}
+.ind-pick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:650}
+.ind-status{font-size:12.5px;margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.swatch{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);flex:0 0 auto}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-size:13px;font-weight:650}
+.subst-table{font-size:12px;width:100%;border-collapse:collapse;margin-top:8px}
+.subst-table th,.subst-table td{border-bottom:1px solid var(--line);padding:5px 7px;text-align:left}
+.subst-table td:nth-child(3),.subst-table th:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.6}
+.checkline{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);margin-top:8px;cursor:pointer}
+.drop-anim{position:fixed;width:8px;height:12px;border-radius:50% 50 60% 60%;background:var(--base);
+  pointer-events:none;z-index:50;opacity:.85}
+@keyframes dropfall{to{transform:translateY(var(--fall));opacity:0}}
+</style>
+</head>
+<body>
+<header class="app">
+  <h1>酸碱滴定模拟实验室</h1>
+  <span class="sub">电荷平衡 · 全分布系数 · 数值精确求解（25 ℃，水溶液）</span>
+  <button class="theme-btn" id="themeBtn" type="button">切换主题</button>
+</header>
+
+<div class="grid">
+  <!-- ================= 左列：控制 + 装置 ================= -->
+  <div>
+    <section class="panel">
+      <h2>① 选择体系与浓度</h2>
+      <div class="field">
+        <label for="substSel">被测物质（锥形瓶中，初始 25.00 mL）</label>
+        <select id="substSel"></select>
+      </div>
+      <div class="field">
+        <label>被测液浓度 c₀（mol·L⁻¹）</label>
+        <div class="conc-row">
+          <select id="c0Sel">
+            <option value="0.01">0.0100</option>
+            <option value="0.05">0.0500</option>
+            <option value="0.1" selected>0.1000</option>
+            <option value="0.2">0.2000</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label id="titrantLabel">滴定剂（滴定管中）</label>
+        <div class="conc-row">
+          <select id="ctSel">
+            <option value="0.05">0.0500</option>
+            <option value="0.1" selected>0.1000</option>
+            <option value="0.2">0.2000</option>
+          </select>
+        </div>
+        <div class="hint" id="titrantHint"></div>
+      </div>
+      <div class="field">
+        <label>指示剂</label>
+        <div class="ind-pick" id="indPick"></div>
+        <div class="ind-status">
+          <span class="swatch" id="indSwatch"></span>
+          <span id="indStatusText">—</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
+      <h2>② 拖动滴定管滴加</h2>
+      <div class="stage">
+        <div class="vessel">
+          <div class="burette-wrap" id="buretteWrap" title="按住向下拖动放出液体">
+            <svg id="apparatusSvg" width="128" height="300" viewBox="0 0 128 300" aria-label="滴定管与锥形瓶"></svg>
+          </div>
+        </div>
+        <div class="readouts">
+          <div class="ro"><div class="k">pH（精确解）</div><div class="v" id="pHVal">—</div></div>
+          <div class="ro"><div class="k">pOH</div><div class="v" id="pOHVal">—</div></div>
+          <div class="ro"><div class="k">[H⁺] / mol·L⁻¹</div><div class="v" id="hVal">—</div></div>
+          <div class="ro"><div class="k">已加滴定剂</div><div class="v" id="volVal">0.00<small> mL</small></div></div>
+          <div class="ro"><div class="k">滴定管剩余</div><div class="v" id="buretteVal">50.00<small> mL</small></div></div>
+          <div class="ro"><div class="k">反应进度</div><div class="v" id="progVal">0%</div></div>
+        </div>
+      </div>
+      <div class="btns">
+        <button class="act" id="dropBtn" type="button">＋ 一滴（0.05 mL）</button>
+        <button class="act ghost" id="add1Btn" type="button">＋1 mL</button>
+        <button class="act ghost" id="add5Btn" type="button">＋5 mL</button>
+        <button class="act ghost" id="refillBtn" type="button">灌满滴定管</button>
+        <button class="act ghost" id="resetBtn" type="button">重置实验</button>
+      </div>
+      <div class="drag-tip">提示：按住滴定管区域<strong>向下拖动</strong>连续滴加；靠近计量点时请用「一滴」观察跳变。</div>
+      <div class="flash" id="flashBox"></div>
+      <label class="checkline"><input type="checkbox" id="theoryChk" checked> 显示理论滴定曲线（细线）
+      </label>
+    </section>
+  </div>
+
+  <!-- ================= 右列：曲线 + 分析 ================= -->
+  <div>
+    <section class="panel">
+      <h2>③ pH 滴定曲线（实时）</h2>
+      <div class="chart-wrap"><canvas id="chart" height="430"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>理论曲线（全区间精确解）</span>
+        <span><i style="background:var(--acid)"></i>实际滴加轨迹</span>
+        <span><i style="background:var(--muted)"></i>计量点 / 指示剂变色区</span>
+      </div>
+      <div class="ep-cards" id="epCards"></div>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
+      <h2>④ 数据记录与指示剂适配判断</h2>
+      <div class="table-scroll">
+        <table class="data" id="dataTable">
+          <thead><tr><th>累计体积 / mL</th><th>pH</th><th>本滴 ΔpH</th><th>备注</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <details>
+        <summary>内置物质数据（15 种，25 ℃）</summary>
+        <table class="subst-table" id="substTable"></table>
+        <div class="note">
+          强电解质按完全电离处理；弱酸/弱碱/多元酸给出全部逐级 Ka（弱碱以 Kb 换算 Ka = Kw/Kb）。
+          任一时刻的 pH 均由<strong>电荷平衡方程</strong>结合各形态的<strong>分布系数 α</strong>，
+          对 [H⁺] 在 10⁻¹⁴～10 mol·L⁻¹ 区间做二分法求解，不使用「忽略水解」「最简式」等近似。
+        </div>
+      </details>
+      <div class="note">
+        一元体系突跃区间按计量体积 ±0.1% 当量处的 pH 给出；多元酸相邻级 pKa 接近、突跃平缓，改用 ±1% 当量窗口评估。
+        指示剂变色范围与突跃区间重叠即判为「合适」。多元酸相邻两级 pKa 之差小于约 5 时，对应突跃会变弱甚至无法分辨
+        （如 H₃PO₄ 第三级 Ka₃ 太小、H₂CO₃ 两级 pKa 差距不足）。
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+ * 化学数据（25 ℃，水溶液）
+ * type: strongAcid / weakAcid / strongBase / weakBase
+ * n   : 可给出的质子数（酸）或接受质子数（碱）
+ * ka  : 酸的逐级电离常数；弱碱存 kb，使用时换算 Ka=Kw/Kb
+ * =================================================================== */
+const KW = 1e-14;
+const SUBSTANCES = [
+  {id:"HCl",   name:"盐酸 HCl",        type:"strongAcid", n:1},
+  {id:"H2SO4", name:"硫酸 H₂SO₄",      type:"weakAcid", n:2, ka:[1e3, 1.02e-2], note:"第一级近完全电离"},
+  {id:"H3PO4", name:"磷酸 H₃PO₄",      type:"weakAcid", n:3, ka:[7.52e-3, 6.23e-8, 4.8e-13]},
+  {id:"H2CO3", name:"碳酸 H₂CO₃",      type:"weakAcid", n:2, ka:[4.30e-7, 5.61e-11], note:"按溶解 CO₂ 总量计"},
+  {id:"H2C2O4",name:"草酸 H₂C₂O₄",     type:"weakAcid", n:2, ka:[5.90e-2, 6.40e-5]},
+  {id:"HAc",   name:"醋酸 CH₃COOH",    type:"weakAcid", n:1, ka:[1.75e-5]},
+  {id:"HF",    name:"氢氟酸 HF",       type:"weakAcid", n:1, ka:[6.61e-4]},
+  {id:"HCN",   name:"氢氰酸 HCN",      type:"weakAcid", n:1, ka:[6.20e-10]},
+  {id:"NaOH",  name:"氢氧化钠 NaOH",   type:"strongBase", n:1},
+  {id:"KOH",   name:"氢氧化钾 KOH",    type:"strongBase", n:1},
+  {id:"NH3",   name:"氨水 NH₃·H₂O",    type:"weakBase", n:1, kb:[1.76e-5]},
+  {id:"MeNH2", name:"甲胺 CH₃NH₂",     type:"weakBase", n:1, kb:[4.40e-4]},
+  {id:"aniline",name:"苯胺 C₆H₅NH₂",   type:"weakBase", n:1, kb:[3.90e-10]},
+  {id:"pyridine",name:"吡啶 C₅H₅N",    type:"weakBase", n:1, kb:[1.70e-9]},
+  {id:"N2H4",  name:"肼 N₂H₄",         type:"weakBase", n:1, kb:[8.50e-7]}
+];
+const INDICATORS = [
+  {id:"MO",  name:"甲基橙",   lo:3.1, hi:4.4, low:[224,93,54],  high:[255,205,64],  colorless:false},
+  {id:"MR",  name:"甲基红",   lo:4.4, hi:6.2, low:[214,59,59],  high:[246,222,78],  colorless:false},
+  {id:"BTB", name:"溴百里酚蓝",lo:6.0,hi:7.6, low:[246,222,78], high:[56,142,209], colorless:false},
+  {id:"PP",  name:"酚酞",     lo:8.2, hi:10.0,low:[255,255,255],high:[226,64,133], colorless:true},
+  {id:"TP",  name:"百里酚酞", lo:9.4, hi:10.6,low:[255,255,255],high:[75,118,196], colorless:true},
+  {id:"AL",  name:"茜素黄 R", lo:10.1,hi:12.0,low:[246,222,78], high:[196,54,54],  colorless:false}
+];
+const DROP_ML = 0.05;          // 一滴体积
+const V0_ML   = 25.0;          // 被测液初始体积
+const BURETTE_MAX = 50.0;      // 滴定管容量
+
+/* 弱碱取其共轭酸的 Ka 数组。
+ * 碱的 Kb 按「游离碱逐级质子化」给出（k=0→1 用 Kb1）；
+ * 共轭酸的 Ka 顺序按「最高质子化形态逐级失质子」给出，故需反转：Ka_k = Kw/Kb_(n+1-k)。
+ * 一元碱时数组长度为 1，反转无影响。 */
+function kaArray(s){
+  if(s.type==="weakBase") return s.kb.map(kb=>KW/kb).reverse();
+  return s.ka || [];
+}
+function isAcid(s){ return s.type==="strongAcid" || s.type==="weakAcid"; }
+
+/* =====================================================================
+ * 精确 pH 引擎
+ * 对任一含弱酸/碱体系，写电荷平衡：
+ *   [H+] - [OH-] + Σ c_j·z̄_j(h) + (C_Na - C_Cl) = 0
+ * 其中 z̄ 为该体系各形态的平均带电量（按分布系数 α 加权）。
+ * 统一约定：k=0 形态（完整中性酸 H_nA，或游离碱 B）电荷为 0；
+ *   酸体系第 k 级形态电荷 = -k，碱体系质子化到第 k 级电荷 = +k。
+ * 分布系数递推（以 k=0 形态权重为 1）：
+ *   酸：α_k/α_(k-1) = Ka_k / h
+ *   碱：α_k/α_(k-1) = h / Ka_k（Ka_k 为第 k 级共轭酸的酸常数，= Kw/Kb_k）
+ * =================================================================== */
+function avgCharge(h, ka, sign){
+  const n = ka.length;
+  let term = 1, sum = 1, charge = 0;       // k=0 项：权重 1，电荷 0
+  for(let k=1;k<=n;k++){
+    term = term * (sign < 0 ? ka[k-1]/h : h/ka[k-1]);
+    sum += term;
+    charge += term * sign * k;             // 形态 k 电荷 = sign·k（酸 -1，碱 +1）
+  }
+  return charge / sum;
+}
+/* C: 分析浓度 mol/L；h: [H+] */
+function chargeBalance(h, systems, strongNet){
+  let f = h - KW/h + strongNet;
+  for(const sys of systems){
+    if(sys.C <= 0) continue;
+    f += sys.C * avgCharge(h, sys.ka, sys.sign);
+  }
+  return f;
+}
+/* 二分法求 [H+]，搜索区间 10～1e-15 mol/L（pH -1～15） */
+function solveH(systems, strongNet){
+  let lo = 1e-15, hi = 10.0;
+  let flo = chargeBalance(lo, systems, strongNet);
+  let fhi = chargeBalance(hi, systems, strongNet);
+  if(flo * fhi > 0){ // 极端情况兜底扩展
+    if(flo > 0 && fhi > 0) return hi;
+    return lo;
+  }
+  for(let i=0;i<200;i++){
+    const mid = Math.sqrt(lo*hi);       // 对数区间中点，pH 分辨率提升更快
+    const fm = chargeBalance(mid, systems, strongNet);
+    if(Math.abs(fm) < 1e-13) return mid;
+    if(flo * fm <= 0){ hi = mid; }              // 根在 [lo, mid]，flo 不变
+    else { lo = mid; flo = fm; }                // 根在 [mid, hi]
+  }  return Math.sqrt(lo*hi);
+}
+const pHOf = h => -Math.log10(h);
+
+/* 由当前实验状态构造平衡体系并求 pH。
+ * state: {subst, c0, vt(累计mL), ct} */
+function buildSystems(st){
+  const s = st.subst;
+  const VtL = st.vt/1000, V0L = V0_ML/1000, V = V0L + VtL;
+  const C0 = st.c0 * V0L / V;                 // 被测物分析浓度（已稀释）
+  const Ct = st.ct * VtL / V;                 // 滴定剂分析浓度
+  const systems = [];
+  let strongNet = 0;
+  if(s.type==="strongAcid"){
+    strongNet -= C0 * s.n;                    // Cl⁻ 等阴离子计入负侧（H⁺ 已含在 h 项）
+  }else if(s.type==="strongBase"){
+    strongNet += C0 * s.n;                    // Na⁺ 等阳离子计入正侧（OH⁻ 已含在 Kw/h 项）
+  }else if(s.type==="weakAcid"){
+    systems.push({C:C0, ka:kaArray(s), sign:-1});
+  }else{ // weakBase
+    systems.push({C:C0, ka:kaArray(s), sign:+1});
+  }
+  if(isAcid(s)) strongNet += Ct;              // NaOH：Na+
+  else          strongNet -= Ct;              // HCl：Cl-
+  return {systems, strongNet};
+}
+function pHAt(st){
+  const {systems, strongNet} = buildSystems(st);
+  return pHOf(solveH(systems, strongNet));
+}
+/* 第 k 计量点体积（k 从 1 开始），mL。
+ * 每一级中和均与滴定剂 1:1 反应：c0·V0·k = ct·Ve_k（k≤n）。 */
+function equivalenceVolume(st, k){
+  return st.c0 * V0_ML * k / st.ct;
+}
+</script>
+
+<script>
+"use strict";
+/* ===================== UI 状态与渲染 ===================== */
+const $ = id => document.getElementById(id);
+const state = {
+  subst: SUBSTANCES[5],       // 默认醋酸
+  c0: 0.10, ct: 0.10,
+  vt: 0,                      // 累计加入 mL
+  burette: BURETTE_MAX,       // 管内剩余 mL
+  indicator: INDICATORS[3],   // 默认酚酞
+  trail: [],                  // {v, pH}
+  lastPH: null
+};
+const fmt = (x,d=2)=> Number.isFinite(x) ? x.toFixed(d) : "—";
+const sci = x => {
+  if(!Number.isFinite(x) || x===0) return x===0 ? "0" : "—";
+  if(x>=1e-3 && x<1e4) return x.toPrecision(4).replace(/0+$/,"").replace(/\.$/,"");
+  const e = Math.floor(Math.log10(x));
+  return (x/Math.pow(10,e)).toFixed(2) + "×10^" + e;
+};
+
+function populateSelects(){
+  const sel = $("substSel");
+  const groups = {acid:["强酸 / 多元酸 / 弱酸",[]], base:["强碱 / 弱碱",[]]};
+  for(const s of SUBSTANCES){
+    (isAcid(s) ? groups.acid[1] : groups.base[1]).push(s);
+  }
+  sel.innerHTML = "";
+  for(const g of [groups.acid, groups.base]){
+    const og = document.createElement("optgroup");
+    og.label = g[0];
+    for(const s of g[1]){
+      const o = document.createElement("option");
+      o.value = s.id; o.textContent = s.name;
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
+  sel.value = state.subst.id;
+
+  const ip = $("indPick");
+  ip.innerHTML = "";
+  for(const ind of INDICATORS){
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = `${ind.name} ${ind.lo}–${ind.hi}`;
+    b.dataset.id = ind.id;
+    b.onclick = ()=>{ state.indicator = ind; renderAll(); };
+    ip.appendChild(b);
+  }
+  const st = $("substTable");
+  st.innerHTML = "<thead><tr><th>物质</th><th>类型</th><th>逐级 pKa / pKb</th><th>备注</th></tr></thead><tbody>" +
+    SUBSTANCES.map(s=>{
+      let vals = "—", note = s.note || "";
+      if(s.type==="weakAcid") vals = s.ka.map(k=>"pKa "+(-Math.log10(k)).toFixed(2)).join("，");
+      if(s.type==="weakBase") vals = s.kb.map(k=>"pKb "+(-Math.log10(k)).toFixed(2)).join("，");
+      const typeName = {strongAcid:"强酸",weakAcid:"弱酸/多元酸",strongBase:"强碱",weakBase:"弱碱"}[s.type];
+      return `<tr><td>${s.name}</td><td>${typeName}（${s.n} 元）</td><td>${vals}</td><td>${note}</td></tr>`;
+    }).join("") + "</tbody>";
+}
+
+/* ---------- 指示剂颜色 ---------- */
+function mixRGB(a,b,t){
+  return [Math.round(a[0]+(b[0]-a[0])*t), Math.round(a[1]+(b[1]-a[1])*t), Math.round(a[2]+(b[2]-a[2])*t)];
+}
+function indicatorColor(ind, pH){
+  if(pH <= ind.lo) return ind.low;
+  if(pH >= ind.hi) return ind.high;
+  return mixRGB(ind.low, ind.high, (pH-ind.lo)/(ind.hi-ind.lo));
+}
+function cssRGB(c, a=1){ return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+/* ---------- 装置 SVG ---------- */
+function renderApparatus(){
+  const frac = state.burette / BURETTE_MAX;                 // 管内液面 0..1
+  const tubeTop=22, tubeH=180, tubeX=52, tubeW=24;
+  const liqTop = tubeTop + tubeH*(1-frac);
+  const totalV = V0_ML + state.vt;
+  const flaskFill = Math.min(0.62, 0.30 + totalV/400);      // 锥形瓶液位
+  const ind = state.indicator;
+  const pH = state.lastPH;
+  const water = [190,214,235];
+  let liquid;
+  if(pH==null){
+    liquid = cssRGB(water, .55);
+  }else if(ind.colorless && pH < ind.lo){
+    liquid = cssRGB(water, .55);                       // 酚酞/百里酚酞酸性态：无色，显水溶液色
+  }else if(ind.colorless){
+    const t = pH>=ind.hi ? 1 : (pH-ind.lo)/(ind.hi-ind.lo);
+    liquid = cssRGB(mixRGB(water, ind.high, t), .72);  // 变色中：水溶液色 → 碱式色
+  }else{
+    liquid = cssRGB(indicatorColor(ind, pH), .75);
+  }
+  const ticks = [];
+  for(let i=0;i<=10;i++){
+    const y = tubeTop + tubeH*i/10;
+    ticks.push(`<line x1="${tubeX}" y1="${y}" x2="${tubeX+(i%5===0?10:6)}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`);
+    if(i%2===0) ticks.push(`<text x="${tubeX-4}" y="${y+3.5}" text-anchor="end" font-size="8" fill="var(--muted)">${i*5}</text>`);
+  }
+  $("apparatusSvg").innerHTML = `
+    <rect x="${tubeX-7}" y="${tubeTop-10}" width="${tubeW+14}" height="10" rx="3" fill="var(--chip)" stroke="var(--line)"/>
+    <rect x="${tubeX}" y="${tubeTop}" width="${tubeW}" height="${tubeH}" fill="none" stroke="var(--muted)" stroke-width="1.6"/>
+    <rect x="${tubeX+1}" y="${liqTop}" width="${tubeW-2}" height="${tubeTop+tubeH-liqTop}" fill="${isAcid(state.subst)?'var(--base)':'var(--acid)'}" opacity="0.55"/>
+    ${ticks.join("")}
+    <rect x="${tubeX+9}" y="${tubeTop+tubeH}" width="6" height="16" fill="var(--muted)"/>
+    <rect x="${tubeX+3}" y="${tubeTop+tubeH+14}" width="18" height="6" rx="2" fill="var(--muted)"/>
+    <line x1="64" y1="${tubeTop+tubeH+20}" x2="64" y2="232" stroke="var(--muted)" stroke-width="2"/>
+    <path d="M44 232 L84 232 L72 282 L56 282 Z" fill="none" stroke="var(--muted)" stroke-width="1.8"/>
+    <clipPath id="flaskClip"><path d="M44 232 L84 232 L72 282 L56 282 Z"/></clipPath>
+    <g clip-path="url(#flaskClip)">
+      <rect x="40" y="${282-50*flaskFill/0.62}" width="48" height="60" fill="${liquid}"/>
+    </g>
+    <text x="64" y="296" text-anchor="middle" font-size="9" fill="var(--muted)">锥形瓶 ${V0_ML} mL</text>`;
+}
+
+/* ---------- 理论曲线 ---------- */
+function theoryPoints(){
+  const n = state.subst.n;
+  const vMax = equivalenceVolume({...state, vt:0}, n) * 1.18;
+  const pts = [];
+  const N = 240;
+  for(let i=0;i<=N;i++) pts.push(vMax*i/N);
+  // 计量点 ±2% 加密
+  for(let k=1;k<=n;k++){
+    const ve = equivalenceVolume(state, k);
+    for(let j=-40;j<=40;j++){
+      const v = ve*(1 + j*0.001);
+      if(v>0 && v<vMax) pts.push(v);
+    }
+  }
+  pts.sort((a,b)=>a-b);
+  const uniq = [];
+  for(const v of pts) if(!uniq.length || Math.abs(v-uniq[uniq.length-1])>1e-6) uniq.push(v);
+  return uniq.map(v=>({v, pH:pHAt({...state, vt:v})}));
+}
+
+/* ---------- 曲线绘制 ---------- */
+function renderChart(){
+  const cv = $("chart");
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = 430;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cs = getComputedStyle(document.documentElement);
+  const C = name => cs.getPropertyValue(name).trim();
+  ctx.clearRect(0,0,W,H);
+  const padL=58, padR=16, padT=16, padB=44;
+  const plotW=W-padL-padR, plotH=H-padT-padB;
+  const n = state.subst.n;
+  const vMax = equivalenceVolume(state, n)*1.18;
+  const x = v => padL + v/vMax*plotW;
+  const y = pH => padT + (14 - Math.max(0,Math.min(14,pH)))/14*plotH;
+  /* 网格与坐标轴 */
+  ctx.strokeStyle = C("--line"); ctx.fillStyle = C("--muted");
+  ctx.lineWidth = 1; ctx.font = "11px sans-serif"; ctx.textAlign="center";
+  for(let p=0;p<=14;p++){
+    const yy=y(p);
+    ctx.globalAlpha=.55; ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(W-padR,yy); ctx.stroke();
+    ctx.globalAlpha=1; ctx.fillText(p, padL-12, yy+4);
+  }
+  const xStep = vMax>60?10:vMax>30?5:vMax>12?2:1;
+  ctx.textAlign="center";
+  for(let v=0;v<=vMax+1e-9;v+=xStep){
+    const xx=x(v);
+    ctx.globalAlpha=.55; ctx.beginPath(); ctx.moveTo(xx,padT); ctx.lineTo(xx,padT+plotH); ctx.stroke();
+    ctx.globalAlpha=1; ctx.fillText(v.toFixed(0), xx, padT+plotH+16);
+  }
+  ctx.fillText("加入滴定剂体积 / mL", padL+plotW/2, H-8);
+  ctx.save(); ctx.translate(15,padT+plotH/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText("pH",0,0); ctx.restore();
+  /* 指示剂变色区 */
+  const ind = state.indicator;
+  ctx.fillStyle = cssRGB(ind.high, .13);
+  ctx.fillRect(padL, y(ind.hi), plotW, y(ind.lo)-y(ind.hi));
+  ctx.strokeStyle = cssRGB(ind.high,.7); ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(padL,y(ind.lo)); ctx.lineTo(W-padR,y(ind.lo));
+  ctx.moveTo(padL,y(ind.hi)); ctx.lineTo(W-padR,y(ind.hi)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = C("--muted"); ctx.textAlign="left"; ctx.font="11px sans-serif";
+  ctx.fillText(`${ind.name}变色区 ${ind.lo}–${ind.hi}`, padL+6, y(ind.hi)-4);
+  /* 理论曲线 */
+  if($("theoryChk").checked){
+    const pts = theoryPoints();
+    ctx.strokeStyle = C("--accent"); ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    pts.forEach((p,i)=> i?ctx.lineTo(x(p.v),y(p.pH)):ctx.moveTo(x(p.v),y(p.pH)));
+    ctx.stroke();
+  }
+  /* 计量点竖线与标注 */
+  ctx.textAlign="center";
+  for(let k=1;k<=n;k++){
+    const ve = equivalenceVolume(state, k);
+    const epPH = pHAt({...state, vt:ve});
+    ctx.strokeStyle=C("--muted"); ctx.setLineDash([6,4]); ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(x(ve),padT); ctx.lineTo(x(ve),padT+plotH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=C("--fg"); ctx.font="11px sans-serif";
+    const label = n>1 ? `EP${k} ${ve.toFixed(2)}mL` : `计量点 ${ve.toFixed(2)}mL`;
+    const ly = padT+12+(k-1)*15;
+    ctx.fillText(label, Math.min(Math.max(x(ve),padL+34), W-padR-34), ly);
+    ctx.fillStyle=C("--accent");
+    ctx.beginPath(); ctx.arc(x(ve),y(epPH),4.2,0,7); ctx.fill();
+  }
+  /* 实际轨迹（超出绘图区的体积贴右边界） */
+  const xc = v => Math.min(x(v), W-padR);
+  if(state.trail.length>1){
+    ctx.strokeStyle=C("--acid"); ctx.lineWidth=2.2; ctx.lineJoin="round";
+    ctx.beginPath();
+    state.trail.forEach((p,i)=> i?ctx.lineTo(xc(p.v),y(p.pH)):ctx.moveTo(xc(p.v),y(p.pH)));
+    ctx.stroke();
+  }
+  if(state.trail.length){
+    const p = state.trail[state.trail.length-1];
+    ctx.fillStyle=C("--acid");
+    ctx.beginPath(); ctx.arc(xc(p.v),y(p.pH),4.5,0,7); ctx.fill();
+  }
+}
+
+/* ---------- 计量点分析卡片 ---------- */
+function jumpAnalysis(){
+  const n = state.subst.n;
+  /* 一元体系用 ±0.1% 当量窗口（经典滴定突跃定义）；
+   * 多元酸相邻 pKa 接近、突跃平缓，改用 ±1% 窗口评估可分辨性。 */
+  const frac = n > 1 ? 0.01 : 0.001;
+  const cards = [];
+  for(let k=1;k<=n;k++){
+    const ve = equivalenceVolume(state, k);
+    const delta = frac * equivalenceVolume(state, 1);
+    const vLo = Math.max(0, ve-delta);
+    const vHi = Math.min(ve+delta, equivalenceVolume(state,n)*1.18);
+    const pLo = pHAt({...state, vt:vLo});
+    const pHi = pHAt({...state, vt:vHi});
+    const epPH = pHAt({...state, vt:ve});
+    const dpH = Math.abs(pHi-pLo);
+    const ind = state.indicator;
+    const overlap = !(ind.hi < pLo || ind.lo > pHi);
+    let verdict, cls;
+    if(dpH < 0.3){ verdict="突跃不可分辨（ΔpH<0.3），无指示剂可用"; cls="bad"; }
+    else if(dpH < 1.5){ verdict="突跃较弱，指示剂误差较大"; cls="warn"; }
+    else if(overlap){ verdict=`${ind.name}变色区与突跃重叠，选择合适`; cls="good"; }
+    else { verdict=`${ind.name}不在突跃区间内，选择不合适`; cls="bad"; }
+    cards.push({k, ve, epPH, pLo, pHi, dpH, overlap, verdict, cls, frac});
+  }
+  return cards;
+}
+function renderEpCards(){
+  const cards = jumpAnalysis();
+  $("epCards").innerHTML = cards.map(c=>`
+    <div class="ep-card">
+      <h3>${cards.length>1?("第 "+c.k+" 计量点"):"计量点"}
+        <span style="font-weight:400;color:var(--muted)">V = ${c.ve.toFixed(2)} mL</span></h3>
+      <div class="row"><span>计量点 pH</span><b>${c.epPH.toFixed(2)}</b></div>
+      <div class="row"><span>突跃区间（±${(c.frac*100).toFixed(c.frac<0.01?1:0)}%当量）</span><b>${c.pLo.toFixed(2)} → ${c.pHi.toFixed(2)}</b></div>
+      <div class="row"><span>突跃幅度 ΔpH</span><b>${c.dpH.toFixed(2)}</b></div>
+      <div class="row"><span>${state.indicator.name}（${state.indicator.lo}–${state.indicator.hi}）</span>
+        <b>${c.overlap?"重叠 ✔":"不重叠 ✘"}</b></div>
+      <span class="badge ${c.cls}">${c.verdict}</span>
+    </div>`).join("");
+}
+
+/* ---------- 数据表 ---------- */
+function renderTable(){
+  const tb = $("dataTable").querySelector("tbody");
+  const eps = [];
+  for(let k=1;k<=state.subst.n;k++) eps.push(equivalenceVolume(state,k));
+  tb.innerHTML = state.trail.map((p,i)=>{
+    const prev = i? state.trail[i-1].pH : null;
+    const d = prev==null ? "—" : (p.pH-prev>=0?"+":"")+(p.pH-prev).toFixed(3);
+    const near = eps.some(ve=>Math.abs(p.v-ve)<0.15);
+    const note = eps.some(ve=>Math.abs(p.v-ve)<0.06) ? "计量点附近" : (prev!=null && Math.abs(p.pH-prev)>=1 ? "大幅跳变" : "");
+    return `<tr class="${near?"ep":""}"><td>${p.v.toFixed(2)}</td><td>${p.pH.toFixed(3)}</td><td>${d}</td><td>${note}</td></tr>`;
+  }).join("");
+}
+
+/* ---------- 读数 ---------- */
+function renderReadouts(){
+  const pH = state.lastPH;
+  $("pHVal").textContent = pH==null ? "—" : fmt(pH,3);
+  $("pOHVal").textContent = pH==null ? "—" : fmt(14-pH,3);
+  $("hVal").textContent = pH==null ? "—" : sci(Math.pow(10,-pH));
+  $("volVal").innerHTML = `${fmt(state.vt)}<small> mL</small>`;
+  $("buretteVal").innerHTML = `${fmt(state.burette)}<small> mL</small>`;
+  const total = equivalenceVolume(state, state.subst.n);
+  $("progVal").textContent = Math.min(100, state.vt/total*100).toFixed(1) + "%";
+  /* 指示剂状态 */
+  const ind = state.indicator;
+  const col = pH==null ? [190,214,236] : indicatorColor(ind,pH);
+  $("indSwatch").style.background = cssRGB(col, .8);
+  let txt;
+  if(pH==null) txt = "—";
+  else if(pH < ind.lo) txt = `${ind.name}：pH ${pH.toFixed(2)} ＜ ${ind.lo}，呈${ind.colorless?"无色":"酸式色"}`;
+  else if(pH > ind.hi) txt = `${ind.name}：pH ${pH.toFixed(2)} ＞ ${ind.hi}，呈碱式色（变色完成）`;
+  else txt = `${ind.name}：处于变色区 ${ind.lo}–${ind.hi}，颜色渐变中`;
+  $("indStatusText").textContent = txt;
+  /* 按钮高亮 */
+  document.querySelectorAll("#indPick button").forEach(b=>
+    b.classList.toggle("on", b.dataset.id===state.indicator.id));
+}
+function showFlash(msg, kind="info", ms=2600){
+  const box = $("flashBox");
+  box.className = "flash show " + kind;
+  box.textContent = msg;
+  clearTimeout(showFlash._t);
+  showFlash._t = setTimeout(()=>box.className="flash", ms);
+}
+
+/* ===================== 滴加逻辑 ===================== */
+function addVolume(dv, animate=true){
+  if(dv <= 0) return;
+  const before = state.lastPH;
+  let remain = dv;
+  while(remain > 1e-9){
+    if(state.burette <= 1e-9){
+      showFlash("滴定管已放空 —— 点击「灌满滴定管」后继续（累计体积仍连续记录）", "jump", 4000);
+      break;
+    }
+    const step = Math.min(remain, state.burette);
+    state.burette -= step;
+    state.vt += step;
+    remain -= step;
+  }
+  const pH = pHAt(state);
+  state.lastPH = pH;
+  state.trail.push({v:state.vt, pH});
+  if(state.trail.length > 400) state.trail.shift();
+  /* 液滴动画限频，避免快速拖动时堆积大量 DOM 节点 */
+  const now = (performance && performance.now) ? performance.now() : Date.now();
+  if(animate && now - (addVolume._lastDrop || -1e9) > 120){
+    spawnDrop();
+    addVolume._lastDrop = now;
+  }
+  let jumped = false;
+  if(before!=null && Math.abs(pH-before) >= 1){
+    jumped = true;
+    showFlash(`一滴之间 pH 由 ${before.toFixed(2)} 跃至 ${pH.toFixed(2)}（ΔpH=${(pH-before).toFixed(2)}）—— 计量点附近的突跃！`, "jump", 4200);
+  }
+  /* 经过计量点提示（突跃提示优先，不覆盖） */
+  if(!jumped){
+    for(let k=1;k<=state.subst.n;k++){
+      const ve = equivalenceVolume(state,k);
+      const vPrev = state.trail.length>1 ? state.trail[state.trail.length-2].v : 0;
+      if(vPrev < ve && state.vt >= ve){
+        showFlash(`已越过${state.subst.n>1?("第 "+k+" "):""}计量点：V = ${ve.toFixed(2)} mL，计量点 pH = ${pHAt({...state,vt:ve}).toFixed(2)}`, "info", 3800);
+      }
+    }
+  }
+  renderAll();
+}
+function spawnDrop(){
+  const wrap = $("buretteWrap").getBoundingClientRect();
+  const d = document.createElement("div");
+  d.className = "drop-anim";
+  d.style.left = (wrap.left + wrap.width/2 - 4) + "px";
+  d.style.top  = (wrap.top + 215) + "px";
+  d.style.setProperty("--fall", "55px");
+  d.style.animation = "dropfall .45s ease-in forwards";
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(), 480);
+}
+function resetExperiment(){
+  state.vt = 0; state.burette = BURETTE_MAX; state.trail = [];
+  state.lastPH = pHAt(state);
+  state.trail.push({v:0, pH:state.lastPH});
+  renderAll();
+}
+
+/* ---------- 拖动滴定管 ---------- */
+let drag = null;
+function bindDrag(){
+  const el = $("buretteWrap");
+  el.addEventListener("pointerdown", e=>{
+    el.setPointerCapture(e.pointerId);
+    drag = {y:e.clientY, lastEmit:0, acc:0};
+  });
+  el.addEventListener("pointermove", e=>{
+    if(!drag) return;
+    const dy = e.clientY - drag.y;
+    drag.y = e.clientY;
+    drag.acc += dy * 0.06;                 // 像素 → mL 速率
+    if(drag.acc <= 0) return;
+    const whole = Math.floor(drag.acc / DROP_ML);
+    if(whole > 0){
+      const dv = whole * DROP_ML;
+      drag.acc -= dv;
+      addVolume(dv, true);
+    }
+  });
+  const end = ()=>{ drag=null; };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
+/* ===================== 总渲染 ===================== */
+function renderAll(){
+  renderReadouts();
+  renderApparatus();
+  renderChart();
+  renderEpCards();
+  renderTable();
+}
+function applyConfig(){
+  state.subst = SUBSTANCES.find(s=>s.id===$("substSel").value);
+  state.c0 = parseFloat($("c0Sel").value);
+  state.ct = parseFloat($("ctSel").value);
+  const acid = isAcid(state.subst);
+  $("titrantLabel").textContent = acid
+    ? "滴定剂：NaOH 标准溶液，浓度 ct（mol·L⁻¹）"
+    : "滴定剂：HCl 标准溶液，浓度 ct（mol·L⁻¹）";
+  $("titrantHint").textContent = acid
+    ? "强碱滴定酸体系" : "强酸滴定碱体系";
+  resetExperiment();
+}
+
+/* ===================== 初始化 ===================== */
+function init(){
+  populateSelects();
+  $("substSel").onchange = applyConfig;
+  $("c0Sel").onchange = applyConfig;
+  $("ctSel").onchange = applyConfig;
+  $("theoryChk").onchange = renderChart;
+  $("dropBtn").onclick = ()=>addVolume(DROP_ML);
+  $("add1Btn").onclick = ()=>addVolume(1);
+  $("add5Btn").onclick = ()=>addVolume(5);
+  $("refillBtn").onclick = ()=>{ state.burette = BURETTE_MAX; renderAll(); showFlash("滴定管已重新灌满（累计体积不变）"); };
+  $("resetBtn").onclick = resetExperiment;
+  $("themeBtn").onclick = ()=>{
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme==="dark" ? "light" : "dark";
+    renderAll();
+  };
+  bindDrag();
+  window.addEventListener("resize", renderChart);
+  applyConfig();
+}
+document.readyState==="loading" ? document.addEventListener("DOMContentLoaded",init) : init();
+</script>
+</body>
+</html>
